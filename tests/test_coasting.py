@@ -86,8 +86,9 @@ def test_landing_a_glide_on_the_speed_grid_is_not_braking(matched):
 
 def test_avoiding_pulse_and_glide_holds_the_speed_for_a_little_more_fuel(matched):
     pulsing, steady = matched(40), matched(40, avoid_pulse_and_glide=True)
-    assert pulsing["summary"]["clutch_engagements"] > 2
-    assert steady["summary"]["clutch_engagements"] <= 1
+    assert pulsing["summary"]["clutch_engagements"] > 6
+    # The end of a route is free, so a glide or two may remain there.
+    assert steady["summary"]["clutch_engagements"] <= 2
     assert pulsing["summary"]["fuel_l"] < steady["summary"]["fuel_l"]
 
 
@@ -127,11 +128,14 @@ def test_slowing_down_is_free_only_until_the_speed_the_road_ahead_asks_for(bike)
     def seen(low: float, high: float) -> set[float]:
         return {round(speed, 6) for start, speed in at.items() if low <= start < high}
 
-    assert seen(0, 650) == {inf}
-    assert seen(750, 1000) == {12}
-    assert seen(1050, 1650) == {inf}
+    # The average speed has a tolerance of 10%.
+    assert seen(0, 250) == {18}
+    assert seen(350, 650) == {inf}
+    assert seen(750, 1250) == {10.8}
+    assert seen(1350, 1650) == {inf}
     assert seen(1750, 2000) == {0}
-    assert seen(2000, 3000) == {inf}
+    assert seen(2000, 2650) == {inf}
+    assert seen(2750, 3000) == {0}
 
 
 def test_default_speed_grid_matches_a_finer_grid(matched):

@@ -43,7 +43,7 @@ LAUNCH_GRID_SPEED = 4.0  # m/s. Below this the speed grid always stays fine.
 MAX_TRANSITIONS = 8_000_000
 # Stations whose glides are computed between two reports of progress.
 GLIDE_BATCH = 128
-# How far ahead a stop, a curve or a slower target is a reason to slow down.
+# How far from it a stop, a curve or a slower target is a reason to slow down.
 SLOWDOWN_VIEW_M = 300.0
 
 
@@ -392,10 +392,10 @@ class RouteModel(ABC):
         )
 
     def _slow_to(self, grip: np.ndarray) -> np.ndarray:
-        """The speed the road just ahead asks for. Slowing down further costs.
+        """The speed the road here asks for. Slowing down further costs.
 
-        It is 0 before a stop or a light in sight, the slowest pace ahead before a
-        curve or a slower target, and infinite on open road.
+        It is 0 before a stop, a light in sight or the end, the slowest pace ahead
+        around a curve or a drop in the target, and infinite on open road.
         """
         settings, starts = self.settings, np.array(self.stations[:-1])
         if not settings.avoid_pulse_and_glide:
@@ -404,14 +404,25 @@ class RouteModel(ABC):
         for i, cut in enumerate(self.intervals):
             if cut.band:
                 _, average, highest = cut.band
-                paces[i] = min(paces[i], highest if average is None else average)
+                easy = (
+                    (1 - settings.reference_deadband) * average if average else highest
+                )
+                paces[i] = min(paces[i], easy)
             if cut.curvature_per_m:
                 push = self.score.corner_threshold * grip[i] / self.mass
                 paces[i] = min(paces[i], sqrt(push / cut.curvature_per_m))
+        firsts = np.searchsorted(starts, starts - SLOWDOWN_VIEW_M)
         lasts = np.searchsorted(starts, starts + SLOWDOWN_VIEW_M)
         slowest = np.array([paces[i:last].min() for i, last in enumerate(lasts)])
-        speeds = np.where(slowest > 0.98 * paces, inf, slowest)
-        places = [
+        fastest = np.array(
+            [paces[first : i + 1].max() for i, first in enumerate(firsts)]
+        )
+        steady = (slowest > 0.98 * paces) & (paces > 0.98 * fastest)
+        # The road before the start and after the end is unknown. A stretch of a
+        # long route may be slowing down there.
+        speeds = np.where(steady & (starts >= SLOWDOWN_VIEW_M), inf, slowest)
+        places = [(self.route.length, SLOWDOWN_VIEW_M)]
+        places += [
             (
                 event.distance_m,
                 SLOWDOWN_VIEW_M if event.always_stops else settings.event_visibility_m,
@@ -419,8 +430,6 @@ class RouteModel(ABC):
             for event in self.route.events
             if event.may_stop
         ]
-        if settings.finish == "stop":
-            places.append((self.route.length, SLOWDOWN_VIEW_M))
         for place, view in places:
             speeds[(starts >= place - view) & (starts < place)] = 0.0
         return speeds
