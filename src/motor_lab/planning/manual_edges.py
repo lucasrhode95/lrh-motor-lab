@@ -34,6 +34,7 @@ from .motion import (
     may_arrive,
     move_between,
     pace_cost,
+    slowing_cost,
     tyres_hold,
 )
 from .score import brake_cost, fuel_cost, lug_cost, rev_cost, time_cost, tip_in
@@ -597,7 +598,10 @@ def _long_shift(
     edges: Edges,
     n: int,
 ) -> tuple[Edges, int]:
-    """Follow one shift, with ``gap`` seconds left before the clutch closes."""
+    """Follow one shift, with ``gap`` seconds left before the clutch closes.
+
+    A shift has a cost of its own, so the speed it loses is not charged again.
+    """
     speeds, size = grid.speeds, grid.layer_size
     speed = speeds[column]
     seconds, fuel, cost = 0.0, 0.0, car.score.shift_cost
@@ -630,12 +634,13 @@ def _long_shift(
                     continue
                 if n == len(edges.tails):
                     edges = first_edges(edges, n, 2 * n)
+                lost = slowing_cost(car, road, i, speed, landing)
                 n = put(
                     edges,
                     n,
                     start * size + in_gear(grid, prior, column),
                     (i + 1) * size + in_gear(grid, gear, target),
-                    cost + done.cost,
+                    cost + done.cost - time_cost(car.score, 0.0, lost),
                     seconds + done.duration,
                     fuel + done.fuel,
                     done.load,
@@ -663,7 +668,8 @@ def _long_shift(
             break
         seconds += done.duration
         fuel += done.fuel
-        cost += done.cost
+        lost = slowing_cost(car, road, i, speed, reached)
+        cost += done.cost - time_cost(car.score, 0.0, lost)
         gap = 0.0 if closes else gap - done.duration
         work = 0.0 if closes else work
         speed = reached

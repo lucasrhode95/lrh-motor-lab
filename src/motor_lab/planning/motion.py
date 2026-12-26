@@ -142,15 +142,17 @@ def corner_force_limit(share: float, grip: float) -> float:
 
 
 @formula
+def slowing_cost(car: Machine, road: Road, i: int, v0: float, v1: float) -> float:
+    """Penalty for slowing down without a reason, in weighted seconds."""
+    return car.score.slowing_cost_s * max(0.0, min(v0, road.slow_to[i]) - v1)
+
+
+@formula
 def pace_cost(
     car: Machine, road: Road, i: int, v0: float, v1: float, duration: float
 ) -> float:
-    """Penalty for missing the speed targets and for slowing down without a reason.
-
-    It comes in weighted seconds.
-    """
-    lost = max(0.0, min(v0, road.slow_to[i]) - v1)
-    cost = car.score.slowing_cost_s * lost
+    """``slowing_cost`` and the penalty for missing the speed targets."""
+    cost = slowing_cost(car, road, i, v0, v1)
     if road.banded[i]:
         band = road.lower[i], road.target[i], road.upper[i]
         cost += tracking_cost(car.score, v0, v1, duration, *band)

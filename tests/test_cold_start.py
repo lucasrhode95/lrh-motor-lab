@@ -60,8 +60,10 @@ def test_the_engine_is_warm_after_thirteen_kilometres():
 def test_a_cold_start_burns_more_and_fades_with_distance(vehicle):
     stop = stop_sign(700, wait_s=20)
     route = road(1500, (stop,), temperature_k=20 + CELSIUS)
+    # Free to glide, the three plans drive alike and differ only in the engine.
+    settings = Settings(speed_step_mps=1, avoid_pulse_and_glide=False)
     warm, cold, later = (
-        solve(route, vehicle, Settings(speed_step_mps=1, cold_start_m=driven))
+        solve(route, vehicle, settings.model_copy(update={"cold_start_m": driven}))
         for driven in (None, 0, 6000)
     )
     ratios = [
