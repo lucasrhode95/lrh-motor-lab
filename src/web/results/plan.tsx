@@ -1,5 +1,5 @@
 import { Balloon } from "../inputs";
-import { number, objectiveLabel } from "../model";
+import { goalLabel, number } from "../model";
 import type { NoTrip, Result, Run, SignalSpread, Trip } from "../model";
 import { elapsed, scenarioLabels, scenarios, volume } from "./format";
 
@@ -13,7 +13,7 @@ export function DrivingPlan({ run, trip, selected, sampled, spread, href }: {
   const { request } = trip;
   const automatic = request.vehicle.drivetrain.kind === "automatic";
   return <div className="controls">
-    <span className="section-label">Run {run.number} · {objectiveLabel[run.objective]}</span>
+    <span className="section-label">Run {run.number} · {goalLabel(run.fuel_weight)}</span>
     <Balloon label="Solver details" trigger={selected.solver.finest_speed_step_mps ? "Refined solver plan"
       : selected.solver.status === "optimal" ? "Optimal on solver grid" : "Feasible solver plan"}>
       <p>{selected.solver.name} · {number(selected.solver.control_intervals, 0)} control intervals</p>

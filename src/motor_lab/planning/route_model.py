@@ -92,7 +92,7 @@ class RouteModel(ABC):
         self.initial_gear = begin.gear if begin else self._starting_gear()
 
         self.targets = settings.use_speed_targets and self.route.has_speed
-        # Optional soft arrival target, in every objective. Arriving later adds a
+        # Optional soft arrival target, whatever the fuel weight. Arriving later adds a
         # dimensionless penalty of 5 * (lateness / target)^2; it is never a limit.
         self.goal = route.time_goal_s
         self._place_stations(signals)
@@ -280,7 +280,7 @@ class RouteModel(ABC):
     def _time_limit(self, signals: Sequence[RouteEvent]) -> float:
         """Internal safety bound that keeps the graph finite.
 
-        Without a time weight (Economy, no target) the cheapest plan would
+        When only fuel counts, without a target, the cheapest plan would
         otherwise crawl. The time stopped at events comes on top: no riding can
         shorten it.
         """

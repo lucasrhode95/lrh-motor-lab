@@ -1,4 +1,3 @@
-export type Objective = "economy" | "performance" | "balanced";
 export type Stage = "queued" | "running" | "completed" | "infeasible" | "failed" | "interrupted";
 export type SpeedField = "min_speed_mps" | "reference_speed_mps" | "max_speed_mps";
 export type Field = SpeedField | "elevation_m" | "temperature_k" | "headwind_mps" | "curvature_per_m";
@@ -52,7 +51,10 @@ export type Route = {
   track?: Track;
 };
 export type Settings = {
-  objective: Objective;
+  /** What the plan is for: 1 counts only fuel, 0 only time. */
+  fuel_weight: number;
+  /** How hard it may brake and corner: 0 is gentle, 1 is sporty. */
+  sportiness: number;
   step_min_m: number;
   step_max_m: number;
   interval_budget: number | null;
@@ -62,8 +64,6 @@ export type Settings = {
   finish: "rolling" | "stop" | "start_speed";
   speed_step_mps: number;
   clutch_penalty_ml: number;
-  brake_threshold: number | null;
-  corner_threshold: number | null;
   high_rpm_threshold: number;
   lug_ceiling_fraction: number | null;
   lug_load_threshold: number;
@@ -84,7 +84,6 @@ export type Settings = {
   cold_start_m: number | null;
   use_speed_targets: boolean;
   use_events: boolean;
-  fuel_weight: number;
   below_weight: number;
   above_weight: number;
   reference_weight: number;
@@ -138,7 +137,7 @@ export type Draft = { route: Route; vehicle_id: string; settings: Settings };
 export type Project = { id: string; name: string; created_at: string; vehicle_name: string | null };
 export type RunProgress = { stage: string; done: number; total: number };
 export type Run = {
-  id: string; number: number; status: Stage; objective: Objective; created_at: string; message: string | null;
+  id: string; number: number; status: Stage; fuel_weight: number; created_at: string; message: string | null;
   progress?: RunProgress | null;
 };
 export type ImportStepState = "pending" | "running" | "done" | "skipped" | "failed";
@@ -272,7 +271,11 @@ export type SignalResult = {
   signal_spread: SignalSpread;
 };
 export type Result = { request: RunRequest } & (NoTrip | Trip & Partial<SignalResult>);
-export const objectiveLabel: Record<Objective, string> = { economy: "Economy", performance: "Performance", balanced: "Balanced" };
+/** What a plan is for, in a few words. */
+export function goalLabel(fuelWeight: number) {
+  const share = Math.round(fuelWeight * 100);
+  return share === 50 ? "Balanced" : share > 50 ? `${share}% economy` : `${100 - share}% performance`;
+}
 export const isPending = (stage: Stage) => stage === "queued" || stage === "running";
 export const projectPath = (id: string) => `/projects/${id}`;
 export const runPath = (id: string, run: string) => `${projectPath(id)}/runs/${run}`;

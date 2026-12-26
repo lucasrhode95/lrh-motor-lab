@@ -141,6 +141,21 @@ export function Numeric({ label, help, ...input }: NumberInputProps & { label: s
   return <Field label={label} help={help}><NumberInput {...input} /></Field>;
 }
 
+/** A slider between two opposites. The line below says what its position means. */
+export function Slider({ label, low, high, value, change, meaning, help }: {
+  label: string; low: string; high: string; value: number; change: (value: number) => void; meaning: string; help: string;
+}) {
+  const id = useId();
+  return <div className="slider" role="group" aria-label={label}>
+    <span>{low}</span>
+    <input type="range" aria-label={label} aria-describedby={id} min={0} max={100} step={5} value={Math.round(value * 100)}
+      onChange={event => change(event.target.valueAsNumber / 100)} />
+    <span>{high}</span>
+    <Info label={label} help={help} />
+    <small id={id}>{meaning}</small>
+  </div>;
+}
+
 export function Check({ label, help, checked, change, disabled }: {
   label: string; help?: string; checked: boolean; change: (value: boolean) => void; disabled?: boolean;
 }) {

@@ -16,11 +16,8 @@ from motor_lab.planning.score import (
 from motor_lab.settings import Settings
 
 
-@pytest.mark.parametrize(
-    "objective,threshold",
-    [("economy", 0.25), ("balanced", 0.30), ("performance", 0.50)],
-)
-def test_braking_cost_and_known_stop_approach(bike, objective, threshold):
+@pytest.mark.parametrize("sportiness,threshold", [(0, 0.25), (0.2, 0.30), (1, 0.50)])
+def test_braking_cost_and_known_stop_approach(bike, sportiness, threshold):
     route = make_route(
         1000,
         points=[
@@ -34,7 +31,7 @@ def test_braking_cost_and_known_stop_approach(bike, objective, threshold):
         events=[stop_sign(500)],
     )
     model = ManualModel(
-        route, bike, Settings(objective=objective), estimate_curve(bike.engine)
+        route, bike, Settings(sportiness=sportiness), estimate_curve(bike.engine)
     )
     capacity = 1000
     assert brake_cost(model.score, threshold * capacity, capacity, 2) == 0

@@ -503,7 +503,7 @@ class Store:
                     {
                         "id": key,
                         "number": number,
-                        "objective": draft.settings.objective,
+                        "fuel_weight": draft.settings.fuel_weight,
                         "created_at": request["submitted_at"],
                     },
                     "queued",

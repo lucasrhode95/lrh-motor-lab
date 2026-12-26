@@ -10,7 +10,10 @@ from .vehicles import Vehicle
 
 
 class Settings(Input):
-    objective: Literal["economy", "performance", "balanced"] = "balanced"
+    # What the plan is for: 1 counts only fuel, 0 only time.
+    fuel_weight: Fraction = 0.5
+    # How hard it may brake and corner: 0 is gentle, 1 is sporty.
+    sportiness: Fraction = 0.2
     step_min_m: Annotated[float, Field(ge=0.5, le=50, multiple_of=0.5)] = 1
     step_max_m: Annotated[float, Field(ge=2, le=250, multiple_of=0.5)] = 100
     interval_budget: Annotated[int, Field(ge=20, le=20000)] | None = None
@@ -21,8 +24,6 @@ class Settings(Input):
     speed_step_mps: Annotated[float, Field(ge=0.1, le=5)] = 0.5
     # Fuel-equivalent cost of each declutch-and-re-engage cycle (effort, wear).
     clutch_penalty_ml: Annotated[float, Field(ge=0, le=50)] = 0.1
-    brake_threshold: Fraction | None = None
-    corner_threshold: Fraction | None = None
     # Engine-use comfort penalties. High revs are penalized above this share
     # of the redline; wide throttle is penalized below the lugging ceiling,
     # fading to zero at that ceiling, once load exceeds the load threshold.
@@ -43,7 +44,6 @@ class Settings(Input):
     use_speed_targets: bool = True
     # Off: the run ignores the route's traffic lights, stop signs and give-way signs.
     use_events: bool = True
-    fuel_weight: Fraction = 0.5
     below_weight: Annotated[float, Field(ge=0, le=10000)] = 22
     above_weight: Annotated[float, Field(ge=0, le=10000)] = 55
     reference_weight: Annotated[float, Field(ge=0, le=10000)] = 5

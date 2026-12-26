@@ -9,21 +9,27 @@ from motor_lab.route import Route
 from motor_lab.settings import Settings
 from motor_lab.storage import read_route
 
+GOALS = {
+    "economy": {"fuel_weight": 1, "sportiness": 0},
+    "balanced": {},
+    "performance": {"fuel_weight": 0, "sportiness": 1},
+}
+
 
 @pytest.fixture(scope="module")
 def hills_plans(bike):
-    """Solve the built-in hills route once per objective and arrival target."""
+    """Solve the built-in hills route once per goal and arrival target."""
     route = read_route("hills.json")
     plans = {}
 
-    def plan(objective, target_s=None):
-        if (objective, target_s) not in plans:
-            plans[objective, target_s] = solve(
+    def plan(goal, target_s=None):
+        if (goal, target_s) not in plans:
+            plans[goal, target_s] = solve(
                 route.model_copy(update={"time_goal_s": target_s}),
                 bike,
-                Settings(objective=objective, use_speed_targets=False),
+                Settings(**GOALS[goal], use_speed_targets=False),
             )
-        return plans[objective, target_s]
+        return plans[goal, target_s]
 
     return plan
 
@@ -43,11 +49,13 @@ def test_penalty_duration_and_independent_time_goal(bike):
         assert deviation.tracking_integral == pytest.approx(0.05)
     route = flat_route()
     route.time_goal_s = 30
-    targeted = solve(route, bike, Settings(objective="economy", finish="rolling"))
+    targeted = solve(
+        route, bike, Settings(fuel_weight=1, sportiness=0, finish="rolling")
+    )
     disabled = solve(
         route,
         bike,
-        Settings(objective="economy", use_speed_targets=False),
+        Settings(fuel_weight=1, sportiness=0, use_speed_targets=False),
     )
     assert targeted["feasible"] and disabled["feasible"]
     assert targeted["goal"]["difference_s"] > 0
@@ -57,10 +65,8 @@ def test_penalty_duration_and_independent_time_goal(bike):
     assert "speed_tracking" not in disabled
 
 
-def test_objective_tradeoff_without_speed_targets(hills_plans):
-    economy, balanced, performance = (
-        hills_plans(name)["summary"] for name in ("economy", "balanced", "performance")
-    )
+def test_goal_tradeoff_without_speed_targets(hills_plans):
+    economy, balanced, performance = (hills_plans(name)["summary"] for name in GOALS)
     assert economy["fuel_l"] <= balanced["fuel_l"] <= performance["fuel_l"]
     assert (
         performance["travel_time_s"]
@@ -90,8 +96,8 @@ def test_arrival_target_speeds_up_balanced_and_performance(hills_plans):
 def test_unreachable_arrival_target_stays_feasible_and_arrives_early(hills_plans):
     free = hills_plans("performance")["summary"]["travel_time_s"]
     times = []
-    for objective in ("economy", "balanced", "performance"):
-        result = hills_plans(objective, 1)
+    for goal in GOALS:
+        result = hills_plans(goal, 1)
         assert result["feasible"], result.get("reason")
         assert result["goal"]["difference_s"] > 0
         times.append(result["summary"]["travel_time_s"])
@@ -106,7 +112,6 @@ def test_arrival_target_prices_expected_time_with_signals(bike):
         "events": [light(250, mode="probabilistic", probability_closed=0.5, wait_s=10)],
     }
     settings = Settings(
-        objective="balanced",
         use_speed_targets=False,
         finish="rolling",
         event_visibility_m=500,

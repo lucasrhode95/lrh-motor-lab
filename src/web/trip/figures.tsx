@@ -1,4 +1,4 @@
-import { isPending, objectiveLabel } from "../model";
+import { goalLabel, isPending } from "../model";
 import type { Result, Run, SignalSpread, Trip } from "../model";
 import type { View } from "../chart";
 import { stretchTotals } from "../results/axis";
@@ -11,7 +11,7 @@ export function RunStatus({ run, error, href }: { run?: Run; error: string; href
   if (!run) return <p>Press <strong>Run</strong> to see the travel time, the fuel and the driving plan of this trip.</p>;
   if (error) return <div role="alert"><h3>Run {run.number} did not open</h3><p>{error}</p></div>;
   if (isPending(run.status)) return <div role="status">
-    <h3><span className="spinner" />{run.status === "queued" ? "Simulation queued" : "Computing driving plan"} · {objectiveLabel[run.objective]}</h3>
+    <h3><span className="spinner" />{run.status === "queued" ? "Simulation queued" : "Computing driving plan"} · {goalLabel(run.fuel_weight)}</h3>
     {run.status === "running" && <RunProgressBar progress={run.progress} />}
   </div>;
   if (run.status === "completed") return <p role="status">Loading saved result</p>;

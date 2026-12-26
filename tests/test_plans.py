@@ -12,7 +12,7 @@ from motor_lab.storage import read_route
 from motor_lab.vehicles import Motorcycle
 
 
-def test_launch_converges_and_objective_selects_its_intensity(bike):
+def test_launch_converges_and_the_goal_selects_its_intensity(bike):
     route = make_route(
         1000,
         points=[
@@ -26,20 +26,21 @@ def test_launch_converges_and_objective_selects_its_intensity(bike):
         ],
     )
     choices = []
-    for objective in ("economy", "balanced", "performance"):
+    for fuel_weight, sportiness in ((1, 0), (0.5, 0.2), (0, 1)):
         measurements = []
         for step in (1, 0.5):
             result = solve(
                 route,
                 bike,
                 Settings(
-                    objective=objective,
+                    fuel_weight=fuel_weight,
+                    sportiness=sportiness,
                     step_min_m=step,
                     reference_weight=0.1,
                     finish="rolling",
                     initial_fuel_share=0.5,
                     clutch_penalty_ml=0,
-                    # Isolate the objective's effect from the lugging zone,
+                    # Isolate the goal's effect from the lugging zone,
                     # which lifts the gentlest launch above its ceiling.
                     lug_ceiling_fraction=0,
                 ),
@@ -52,8 +53,8 @@ def test_launch_converges_and_objective_selects_its_intensity(bike):
             assert any(shift["gear"] == 2 for shift in result["shifts"])
         assert measurements[0] == pytest.approx(measurements[1], rel=0.01)
         choices.append((*measurements[1], result["summary"]["launch_rpm"]))
-    # Each objective buys a quicker first 100 m with more fuel. The launch RPM
-    # comes from five choices, so two objectives may share one.
+    # Each goal buys a quicker first 100 m with more fuel. The launch RPM
+    # comes from five choices, so two goals may share one.
     times, fuels, rpms = zip(*choices)
     assert times[0] > times[1] > times[2]
     assert fuels[0] < fuels[1] < fuels[2]
@@ -145,7 +146,7 @@ def test_curve_reduces_longitudinal_grip_in_the_solved_plan(bike):
             {"distance_m": 560, "curvature_per_m": 0},
         ],
     )
-    settings = Settings(objective="performance", finish="rolling")
+    settings = Settings(fuel_weight=0, sportiness=1, finish="rolling")
     result = solve(route, bike, settings)
     assert result["feasible"]
     corners = [row for row in result["plan"] if row["lateral_accel_mps2"] > 0]
@@ -359,7 +360,8 @@ def test_long_routes_coarsen_the_grid(bike, monkeypatch):
         route,
         bike,
         Settings(
-            objective="economy",
+            fuel_weight=1,
+            sportiness=0,
             use_speed_targets=False,
             start_speed_mps=40 / 3.6,
             finish="start_speed",

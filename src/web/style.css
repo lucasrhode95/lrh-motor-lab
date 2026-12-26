@@ -183,6 +183,10 @@ button.drag-handle:active { cursor: grabbing; }
 .simulation-configuration { padding: 1rem; }
 .simulation-configuration .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .setting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; }
+.slider { display: grid; grid-template-columns: 5.5rem minmax(6rem, 22rem) auto auto; align-items: center; gap: .15rem .7rem; }
+.slider span { text-align: right; }
+.slider input + span { text-align: left; }
+.slider small { grid-column: 2 / -1; color: var(--muted); }
 .setting-change { display: flex; align-items: end; gap: .3rem; padding-bottom: .18rem; }
 .setting-change span, .custom-dot { color: var(--accent); font-size: .7rem; }
 .setting-change button { min-width: 2rem; padding-inline: .35rem; }
