@@ -94,7 +94,7 @@ export function TripView({ path, run, trip, defaults, byTime, setByTime }: {
     <aside className="workspace-sidebar results-sidebar">
       <section className="panel map-panel">
         <h2>Map</h2>
-        {route.track?.length ? <CursorMap label="Results route map" track={route.track} cursor={cursor} events={route.events} distanceRange={mapRange}
+        {route.track?.length ? <CursorMap label="Results route map" track={route.track} cursor={cursor} events={route.events} waves={route.waves} distanceRange={mapRange}
           distanceAt={byTime ? time => convert(rpm_trace, time, false) : undefined} />
           : <p>This route has no map track.</p>}
       </section>

@@ -12,7 +12,7 @@ import type { EventSelection } from "./eventselection";
 import { rounded } from "./fields";
 import { addsToSelection, DRAG_PX, followPointer } from "./pointer";
 import type { Anchor } from "./pointer";
-import { amberFromLimit, isLight, isUncertain, joinWave, leaveWave, placementIssue, retimeWaves, waveColors, waveMembers } from "./waves";
+import { amberFromLimit, isLight, isUncertain, joinWave, leaveWave, placementIssue, retimeWaves, waveColor, waveMembers } from "./waves";
 
 const eventCharts = [
   {
@@ -28,8 +28,7 @@ const eventCharts = [
 const lightColors = { open: "#39bd8b", closed: "#ef6868", probabilistic: "#f2b84b" };
 const markerColor = (item: RouteEvent) => item.kind === "traffic_light" ? lightColors[item.mode ?? "probabilistic"]
   : item.kind === "stop_sign" ? "#ef6868" : "#a7b4c0";
-const waveStyle = (waves: Wave[], name: string) =>
-  ({ "--wave-color": waveColors[Math.max(waves.findIndex(wave => wave.name === name), 0) % waveColors.length] }) as CSSProperties;
+const waveStyle = (waves: Wave[], name: string) => ({ "--wave-color": waveColor(waves, name) }) as CSSProperties;
 
 /** The line over a wave's lights, with a tick at each. */
 function WaveBracket({ wave, route, zoom }: { wave: Wave; route: Route; zoom: Zoom }) {

@@ -26,7 +26,7 @@ export function RouteSidebar({ route, cursor, selected, select, openMap, change,
       <div className="heading"><h2>Map</h2>
         {mapped && <button type="button" onClick={openMap}>Change from map</button>}
       </div>
-      {mapped ? <CursorMap track={route.track} cursor={cursor} events={route.events} selected={selected} select={select} />
+      {mapped ? <CursorMap track={route.track} cursor={cursor} events={route.events} waves={route.waves} selected={selected} select={select} />
         : <button type="button" className="map-cta" onClick={openMap}>
           <RouteIcon aria-hidden="true" />
           <strong>Route from map</strong>
