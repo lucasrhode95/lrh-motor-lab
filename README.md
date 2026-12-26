@@ -36,10 +36,9 @@ Then open <http://127.0.0.1:8000>.
 ## Your first trip
 
 1. Choose **New project**.
-2. In **Route**, press **Route from map**. Click the start and the destination, then
-   **Build route**.
-3. In **Vehicle**, pick a vehicle.
-4. In **Simulation**, pick a goal and the fuel in the tank.
+2. Press **Route from map**. Click the start and the destination, then **Build route**.
+3. In the top bar, press the vehicle's name to pick a vehicle.
+4. Next to it, press the settings to pick a goal and the fuel in the tank.
 5. Press **Run simulation**.
 
 The draft saves itself. Each run is kept with its exact inputs, so you can compare
@@ -58,7 +57,30 @@ runs and start again from any of them.
   is planned again.
 - **After an update,** the first run takes about 40 seconds longer.
 
-## Using the map
+## Reading a trip
+
+One page holds the map, the numbers and the graphs. On the left, pick what you want to
+see:
+
+| Subject | Shows |
+| --- | --- |
+| Overview | Speed, fuel used, altitude |
+| Fuel | Consumption, fuel used, speed, and where the energy went |
+| Driving | Gear, engine speed, controls |
+| Lights | Traffic lights and signs, to edit, and the speed at them |
+| Grip | Grip used, sideways acceleration, and bends, or the grip left on a wet road |
+| Road | Speed targets, altitude and bends, to edit |
+| Weather | Temperature, headwind and wet road, to edit |
+
+- **Colours:** the route on the map takes the colour of the subject's main graph.
+- **Position:** point at a graph to see the place on the map, or at the route to see it
+  on the graphs.
+- **Sections:** drag across a graph. The map moves there, and the numbers show the time
+  and fuel of that section. **Whole trip** goes back.
+- **After an edit,** the last run stays on screen, faded, until you run again.
+- **Details** holds every other figure of the run and its exports.
+
+## Building a route on the map
 
 - **Points:** click the map or type an address. You can also paste coordinates, as
   Google Maps copies them.
@@ -72,11 +94,11 @@ runs and start again from any of them.
   warning says so. **Rebuild route** tries again.
 
 Maps are not perfect, stop signs least of all. Check the lights and signs in
-**Route** and correct them there.
+**Lights** and correct them there.
 
 ## Editing a route
 
-Four tabs share one zoom: **Speed**, **Terrain**, **Events** and **Weather**.
+Edit the route in **Lights**, **Road** and **Weather**.
 
 - **Add** a point by clicking the chart, **move** it by dragging, and **edit** it by
   clicking it.
@@ -92,14 +114,14 @@ Four tabs share one zoom: **Speed**, **Terrain**, **Events** and **Weather**.
 - **Traffic lights** can have their own cycle, or follow a wave: select several and
   press **Sync**. The map then shows the first light of the wave, and a line with a dot
   for each light that follows it.
-- **Switches** turn speed targets or events off for a run without deleting them.
+- **Switches** turn speed targets, or lights and signs, off for a run without deleting them.
 
 ## Comparing plans fairly
 
 For a short trip from home, turn on **Cold engine at the start** in **Simulation → Trip**.
 It adds about 11% of fuel to a 5 km trip.
 
-Give both runs the same **Arrival target** in **Route** and the finish **Match
+Give both runs the same **Arrival target** in **Road** and the finish **Match
 starting speed** in **Simulation → Trip**. Otherwise a plan can look economical just
 because it is slower or ends at a crawl.
 
