@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, MutableRefObject, PointerEvent } from "react";
+import type { CSSProperties, PointerEvent, RefObject } from "react";
 import { Chart, percentIn, visibleIn } from "../chart";
 import type { Cursor, View, Zoom } from "../chart";
 import { Numeric } from "../inputs";
@@ -75,7 +75,7 @@ function SelectionBar({ route, selected, change, remove, clear }: {
 
 export function EventsCharts({ route, settings, cursor, zoom, selection, change, toggle, adder }: {
   route: Route; settings: Settings; cursor: Cursor; zoom: Zoom; selection: EventSelection; change: (route: Route) => void; toggle: () => void;
-  adder: MutableRefObject<((anchor: Anchor) => void) | null>;
+  adder: RefObject<((anchor: Anchor) => void) | null>;
 }) {
   // Switched-off events keep their values but cannot be edited.
   const enabled = settings.use_events;
@@ -217,7 +217,7 @@ export function EventsCharts({ route, settings, cursor, zoom, selection, change,
     </button>;
   }
 
-  return <div className="route-events-editor" onKeyDown={event => {
+  return <div className="graph-group" onKeyDown={event => {
     if (!enabled || editing?.index == null || !["ArrowLeft", "ArrowRight"].includes(event.key) ||
         (event.target as HTMLElement).matches("input,select,textarea")) return;
     event.preventDefault();
@@ -235,7 +235,7 @@ export function EventsCharts({ route, settings, cursor, zoom, selection, change,
         left: percentIn(band.span[0], zoom.view) + "%", right: 100 - percentIn(band.span[1], zoom.view) + "%",
       }} />}
     </Chart>)}
-    {/* Below the charts, so that showing it leaves the markers where they are. */}
+    {/* It floats over the charts, so that showing it leaves the markers where they are. */}
     {enabled && <SelectionBar route={route} selected={selected} change={change} remove={remove} clear={clear} />}
     {editing && <EventForm editing={editing} edit={setEditing} close={clear} route={route} settings={settings} save={() => save(editing)}
       leaveWave={() => leave(editing.index!)} remove={() => remove([route.events[editing.index!]])} />}
