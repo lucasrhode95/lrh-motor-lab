@@ -12,6 +12,10 @@ export const beside = (anchor: Anchor, top: "--point-top" | "--event-top", width
 /** A press this short counts as a click, not a drag. */
 export const DRAG_PX = 4;
 
+/** Ctrl, Cmd or Shift adds to a selection where a plain press starts a new one. */
+export const addsToSelection = (event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) =>
+  event.ctrlKey || event.metaKey || event.shiftKey;
+
 type Handler = (event: globalThis.PointerEvent) => void;
 
 /** Follow a press on a chart until it is released or lost. */

@@ -3,9 +3,10 @@ import type { CSSProperties, FormEvent, PointerEvent } from "react";
 import { Axis, Chart, chartColors, chartRange, percentIn, useCursor, useZoom, visibleIn, zeroBasedTicks, ZoomBar, ZoomControls } from "../chart";
 import type { Series } from "../chart";
 import { api, bounds, isSpeedField, number, offField, speedTargetValues } from "../model";
-import type { Draft, Field, Route } from "../model";
+import type { Draft, Field, Route, RouteEvent } from "../model";
 import { editedRoute, fieldSamples, reversedRoute, routeError, valueAt } from "./edit";
 import { EventsCharts } from "./events";
+import { useEventSelection } from "./eventselection";
 import { chartHelp, fieldBounds, groups, HANDLE_LIMIT, rounded, si, snap, speedFieldGroups, speedHelp, ui } from "./fields";
 import type { Group, Values } from "./fields";
 import { PointForm } from "./pointform";
@@ -33,6 +34,7 @@ export function RouteEditor({ draft, change, openMap }: {
   const cursor = useCursor();
   const zoom = useZoom(route.length_m);
   const [selection, select] = useState<Selection | null>(null);
+  const eventSelection = useEventSelection(route);
   const [preview, setPreview] = useState<Target & { group: Group; original: number } | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<ProfileTab>("Speed");
@@ -149,9 +151,27 @@ export function RouteEditor({ draft, change, openMap }: {
         const next = await api<Route>("/routes/validate", "POST", content);
         if (routeRef.current !== previous) throw new Error("The route changed during import. Import the file again to replace it.");
         if (window.confirm("Replace the current draft route with this file? Saved runs will keep their original route.") &&
-            changeRoute(next)) { select(null); setError(""); }
+            changeRoute(next)) { select(null); eventSelection.clear(); setError(""); }
       } catch (problem) { setError((problem as Error).message); }
     })();
+  }
+
+  function showTab(next: ProfileTab) {
+    if (next === tab) return;
+    closePoint(); eventSelection.clear(); setPreview(null); setTab(next);
+  }
+
+  /** Events picked on the map. A plain click on one also opens it, as on its chart. */
+  function selectOnMap(events: RouteEvent[], add: boolean, clicked?: Anchor) {
+    if (!events.length) { if (!add) eventSelection.clear(); return; }
+    showTab("Events");
+    if (!clicked) { eventSelection.choose(events, add); return; }
+    const [item] = events;
+    const [start, end] = zoom.view;
+    if (!visibleIn(item.distance_m, zoom.view)) zoom.pan(item.distance_m - (start + end) / 2);
+    if (add) eventSelection.toggle(item);
+    else if (settings.use_events) eventSelection.open(route.events.indexOf(item), item, clicked);
+    else eventSelection.choose(events, false);
   }
 
   function toggleSpeed() {
@@ -238,8 +258,8 @@ export function RouteEditor({ draft, change, openMap }: {
   }
 
   return <div className="workspace split">
-    <RouteSidebar route={route} cursor={cursor} openMap={openMap} change={changeRoute} setLength={setLength} importFile={importRoute}
-      reverse={() => { if (applyRoute(reversedRoute(route))) { select(null); cursor.set(null); zoom.reset(); } }} />
+    <RouteSidebar route={route} cursor={cursor} selected={eventSelection.selected} select={selectOnMap} openMap={openMap} change={changeRoute} setLength={setLength} importFile={importRoute}
+      reverse={() => { if (applyRoute(reversedRoute(route))) { select(null); eventSelection.clear(); cursor.set(null); zoom.reset(); } }} />
     <div className="panel charts-panel" onKeyDown={event => {
       if (!selection || selection.original === null || !["ArrowLeft", "ArrowRight"].includes(event.key) ||
           (event.target as HTMLElement).matches("input,select,textarea")) return;
@@ -250,7 +270,7 @@ export function RouteEditor({ draft, change, openMap }: {
       <div className="chart-toolbar"><div className="profile-heading"><h2>Route profile</h2>
         <div role="tablist" aria-label="Route profile charts" className="profile-tabs">
           {(Object.keys(profileTabs) as ProfileTab[]).map(name => <button key={name} type="button" role="tab" aria-selected={tab === name}
-            onClick={() => { if (name !== tab) { closePoint(); setPreview(null); setTab(name); } }}>{name}</button>)}
+            onClick={() => showTab(name)}>{name}</button>)}
         </div></div>
         <button ref={addButton} disabled={tab === "Events" ? !settings.use_events : !editableGroups.length} onClick={event => {
           const box = event.currentTarget.getBoundingClientRect();
@@ -261,12 +281,13 @@ export function RouteEditor({ draft, change, openMap }: {
         <ZoomControls zoom={zoom} select={false} />
       </div>
       <small className="muted">{editableGroups.some(crowded) ? "Too many points to show at once. Zoom in to see and edit them."
+        : tab === "Events" ? "Click to add or edit. Drag a marker to move it. Drag across a chart or the map to select. Ctrl or Shift adds to the selection. Drag the map with the right button to move it."
         : "Click to add or edit. Drag a point to move it. Hold Shift to move in one direction only. Use the arrow keys to nudge a selected point."}</small>
       {error && !selection && <p role="alert" className="error">{error}</p>}
       <div className="graph-stack" role="tabpanel" aria-label={`${tab} charts`}>
         {visibleGroups.map(chart)}
         {tab === "Weather" && <RoadConditionChart route={route} cursor={cursor} zoom={zoom} change={changeRoute} />}
-        {tab === "Events" && <EventsCharts route={route} settings={settings} cursor={cursor} zoom={zoom} change={changeRoute} adder={eventAdder}
+        {tab === "Events" && <EventsCharts route={route} settings={settings} cursor={cursor} zoom={zoom} selection={eventSelection} change={changeRoute} adder={eventAdder}
           toggle={() => change({ ...draft, settings: { ...settings, use_events: !settings.use_events } })} />}
       </div>
       <Axis length={route.length_m} cursor={cursor} view={zoom.view} />

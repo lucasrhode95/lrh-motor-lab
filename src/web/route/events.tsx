@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, MutableRefObject } from "react";
+import type { CSSProperties, MutableRefObject, PointerEvent } from "react";
 import { Chart, percentIn, visibleIn } from "../chart";
-import type { Cursor, Zoom } from "../chart";
+import type { Cursor, View, Zoom } from "../chart";
 import { Numeric } from "../inputs";
 import { bounds, number, speedTargetAt } from "../model";
 import type { Route, RouteEvent, Settings, Wave } from "../model";
 import { eventKinds, EventSign } from "../routemap";
 import { EventForm, newLight } from "./eventform";
 import type { EditedEvent } from "./eventform";
+import type { EventSelection } from "./eventselection";
 import { rounded } from "./fields";
+import { addsToSelection, DRAG_PX, followPointer } from "./pointer";
 import type { Anchor } from "./pointer";
-import { amberFromLimit, isUncertain, joinWave, leaveWave, placementIssue, retimeWaves, waveColors, waveMembers } from "./waves";
+import { amberFromLimit, isLight, isUncertain, joinWave, leaveWave, placementIssue, retimeWaves, waveColors, waveMembers } from "./waves";
 
 const eventCharts = [
   {
@@ -41,57 +43,57 @@ function WaveBracket({ wave, route, zoom }: { wave: Wave; route: Route; zoom: Zo
   </div>;
 }
 
-/** Offers to tie the picked lights into a green wave. */
-function WaveBar({ route, picked, change, clear }: { route: Route; picked: Set<number>; change: (route: Route) => void; clear: () => void }) {
+/** Counts the selected lights or signs, and offers to tie lights into a green wave. */
+function SelectionBar({ route, selected, change, clear }: {
+  route: Route; selected: ReadonlySet<RouteEvent>; change: (route: Route) => void; clear: () => void;
+}) {
   const [speed, setSpeed] = useState(50);
   const [issue, setIssue] = useState("");
   const waves = route.waves ?? [];
+  const chosen = route.events.filter(item => selected.has(item));
+  const lights = route.events.flatMap((item, index) => selected.has(item) && isUncertain(item) ? [index] : []);
+  if (chosen.length < 2) return null;
   function sync() {
     const name = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(letter => !waves.some(wave => wave.name === letter));
     if (!name) { setIssue("Every wave letter is in use."); return; }
-    const next = joinWave(route.events, waves, [...picked], { name, speed_mps: bounds(speed, 5, 180) / 3.6 });
+    const next = joinWave(route.events, waves, lights, { name, speed_mps: bounds(speed, 5, 180) / 3.6 });
     const problem = placementIssue(next.events, route.length_m);
     if (problem) setIssue(problem);
     else change({ ...route, ...next });
   }
   return <div className="wave-bar">
-    <span>{picked.size} lights picked</span>
-    <Numeric label="Wave speed (km/h)" value={speed} min={5} max={180} step={1} change={value => value !== null && setSpeed(value)} />
-    <button type="button" className="primary" onClick={sync}>Sync lights</button>
+    <span>{chosen.length} {isLight(chosen[0]) ? "lights" : "signs"} selected</span>
+    {lights.length >= 2 && <>
+      <Numeric label="Wave speed (km/h)" value={speed} min={5} max={180} step={1} change={value => value !== null && setSpeed(value)} />
+      <button type="button" className="primary" onClick={sync}>Sync {lights.length} lights</button>
+    </>}
     <button type="button" onClick={clear}>Clear</button>
     {issue && <p className="error" role="alert">{issue}</p>}
   </div>;
 }
 
-export function EventsCharts({ route, settings, cursor, zoom, change, toggle, adder }: {
-  route: Route; settings: Settings; cursor: Cursor; zoom: Zoom; change: (route: Route) => void; toggle: () => void;
+export function EventsCharts({ route, settings, cursor, zoom, selection, change, toggle, adder }: {
+  route: Route; settings: Settings; cursor: Cursor; zoom: Zoom; selection: EventSelection; change: (route: Route) => void; toggle: () => void;
   adder: MutableRefObject<((anchor: Anchor) => void) | null>;
 }) {
   // Switched-off events keep their values but cannot be edited.
   const enabled = settings.use_events;
   const waves = route.waves ?? [];
-  const [editing, setEditing] = useState<EditedEvent | null>(null);
+  const { selected, editing, setEditing, clear } = selection;
   const [drag, setDrag] = useState<{ index: number; distance: number } | null>(null);
-  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [band, setBand] = useState<{ chart: string; span: View } | null>(null);
   const dragMoved = useRef(false);
-  const clearPicked = () => setPicked(new Set());
-  // Indices shift with every edit, so a pick never outlives the event list.
-  useEffect(clearPicked, [route.events]);
+  const active = selected.size > 0 || editing !== null;
   useEffect(() => {
-    if (!picked.size) return;
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") clearPicked(); };
+    if (!active) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") clear(); };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [picked]);
+  }, [active]);
 
-  function edit(index: number | null, form: RouteEvent, anchor: Anchor) {
-    const speed = waves.find(wave => wave.name === form.wave)?.speed_mps ?? 50 / 3.6;
-    setEditing({ index, form, anchor, waveSpeed: Math.round(speed * 3.6), issue: "" });
-    clearPicked();
-  }
   function openNew(kind: "traffic_light" | "stop_sign", distance: number, anchor: Anchor) {
     const at = rounded(bounds(distance, 0, route.length_m));
-    edit(null, kind === "traffic_light" ? newLight(at) : { distance_m: at, kind, wait_s: settings.stop_sign_wait_s, source: "" }, anchor);
+    selection.open(null, kind === "traffic_light" ? newLight(at) : { distance_m: at, kind, wait_s: settings.stop_sign_wait_s, source: "" }, anchor);
   }
   adder.current = !enabled ? null : anchor => openNew("stop_sign", cursor.get() ?? (zoom.view[0] + zoom.view[1]) / 2, anchor);
 
@@ -111,7 +113,7 @@ export function EventsCharts({ route, settings, cursor, zoom, change, toggle, ad
       ...route, events: retimeWaves(events),
       waves: left.waves.map(wave => wave.name === form.wave ? { ...wave, speed_mps: bounds(waveSpeed, 5, 180) / 3.6 } : wave),
     });
-    setEditing(null);
+    clear();
   }
   function timingIssue(light: RouteEvent) {
     if (!isUncertain(light)) return "";
@@ -123,7 +125,7 @@ export function EventsCharts({ route, settings, cursor, zoom, change, toggle, ad
   function leave(index: number, remove: boolean) {
     const left = leaveWave(route.events, waves, index);
     change({ ...route, waves: left.waves, events: remove ? left.events.toSpliced(index, 1) : left.events });
-    setEditing(null);
+    clear();
   }
   /** Move an event; the event being edited follows to its new place in the sorted list. */
   function moveEvent(index: number, distance: number) {
@@ -135,9 +137,10 @@ export function EventsCharts({ route, settings, cursor, zoom, change, toggle, ad
       return;
     }
     const settled = retimeWaves(events);
+    const place = events.indexOf(moved);
     change({ ...route, events: settled });
+    selection.replace(route.events[index], settled[place]);
     if (editing?.index === index) {
-      const place = events.indexOf(moved);
       // The wave may have given the light another timing. Other unsaved edits stay.
       const { distance_m, cycle_s, green_share, amber_s, countdown, probability_closed } = settled[place];
       setEditing({ ...editing, index: place, issue: "", form: { ...editing.form, distance_m, cycle_s, green_share, amber_s, countdown, probability_closed } });
@@ -147,19 +150,43 @@ export function EventsCharts({ route, settings, cursor, zoom, change, toggle, ad
   const distanceAt = (clientX: number, plot: DOMRect) =>
     zoom.view[0] + bounds((clientX - plot.left) / plot.width, 0, 1) * (zoom.view[1] - zoom.view[0]);
 
+  const inChart = (item: RouteEvent, chart: typeof eventCharts[number]) =>
+    isLight(item) === (chart.add === "traffic_light");
+
+  /** A press on an empty part of a chart: a click adds an event, a drag selects the ones it crosses. */
+  function press(event: PointerEvent<HTMLDivElement>, chart: typeof eventCharts[number]) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const plot = event.currentTarget.getBoundingClientRect();
+    const from = event.clientX;
+    const dragged = (current: globalThis.PointerEvent) => Math.abs(current.clientX - from) >= DRAG_PX;
+    const span = (current: globalThis.PointerEvent): View =>
+      [distanceAt(Math.min(from, current.clientX), plot), distanceAt(Math.max(from, current.clientX), plot)];
+    followPointer(event, {
+      move: current => setBand(dragged(current) ? { chart: chart.title, span: span(current) } : null),
+      up: current => {
+        setBand(null);
+        const add = addsToSelection(current);
+        if (dragged(current)) selection.choose(route.events.filter(item => inChart(item, chart) && visibleIn(item.distance_m, span(current))), add);
+        // With a key held, a click that just missed a marker keeps the selection.
+        else if (!add) openNew(chart.add, distanceAt(current.clientX, plot), { x: current.clientX, y: current.clientY });
+      },
+      cancel: () => setBand(null),
+    });
+  }
+
   function marker(item: RouteEvent, index: number) {
     const distance = drag?.index === index ? drag.distance : item.distance_m;
     if (!visibleIn(distance, zoom.view)) return null;
     const follows = item.wave && waveMembers(route.events, item.wave)[0].index !== index;
     return <button key={item.source + ":" + index} type="button"
-      className={["route-event-marker", editing?.index === index && "selected", picked.has(index) && "picked", follows && "wave-member"].filter(Boolean).join(" ")}
+      className={["route-event-marker", (selected.has(item) || editing?.index === index) && "selected", follows && "wave-member"].filter(Boolean).join(" ")}
       style={{ left: percentIn(distance, zoom.view) + "%", top: "50%", "--event-color": markerColor(item), ...(item.wave ? waveStyle(waves, item.wave) : {}) } as CSSProperties}
       aria-label={eventKinds[item.kind].label + " at " + number(distance) + " m" + (item.wave ? ", wave " + item.wave : "") + (item.source ? ", " + item.source : "")}
       onPointerDown={press => {
         if (!enabled || press.button !== 0) return;
-        // The chart behind adds a new event on every press that reaches it.
+        // The chart behind adds or selects on every press that reaches it.
         press.stopPropagation();
-        if (press.ctrlKey || press.metaKey) return;
+        if (addsToSelection(press)) return;
         press.preventDefault();
         press.currentTarget.setPointerCapture(press.pointerId);
         press.currentTarget.focus();
@@ -174,8 +201,8 @@ export function EventsCharts({ route, settings, cursor, zoom, change, toggle, ad
         if (drag?.index === index) { if (dragMoved.current) moveEvent(index, drag.distance); setDrag(null); }
       }} onPointerCancel={() => setDrag(null)} onClick={click => {
         if (!enabled || dragMoved.current) { dragMoved.current = false; return; }
-        if (!click.ctrlKey && !click.metaKey) { edit(index, item, { x: click.clientX, y: click.clientY }); return; }
-        if (isUncertain(item)) setPicked(previous => new Set(previous.has(index) ? [...previous].filter(other => other !== index) : [...previous, index]));
+        if (addsToSelection(click)) selection.toggle(item);
+        else selection.open(index, item, { x: click.clientX, y: click.clientY });
       }}>
       <EventSign kind={item.kind} />
       {item.wave && <span className="wave-badge">{item.wave}</span>}
@@ -189,19 +216,20 @@ export function EventsCharts({ route, settings, cursor, zoom, change, toggle, ad
     const step = (event.key === "ArrowRight" ? 1 : -1) * settings.step_min_m;
     moveEvent(editing.index, bounds(route.events[editing.index].distance_m + step, 0, route.length_m));
   }}>
-    {picked.size >= 2 && <WaveBar route={route} picked={picked} change={change} clear={clearPicked} />}
     {eventCharts.map((chart, chartIndex) => <Chart key={chart.title} title={chart.title} unit="" series={[]} range={[0, 1]} ticks={[]}
       length={route.length_m} help={chart.help} disabled={!enabled} cursor={cursor} zoom={zoom}
-      pointerDown={!enabled ? undefined : event => {
-        if (event.button !== 0 || !event.isPrimary) return;
-        openNew(chart.add, distanceAt(event.clientX, event.currentTarget.getBoundingClientRect()), { x: event.clientX, y: event.clientY });
-      }}
+      pointerDown={enabled ? event => press(event, chart) : undefined}
       headingAction={chartIndex === 0 ? <button type="button" role="switch" aria-label="Use events" aria-checked={enabled}
-        className="speed-switch" onClick={() => { setEditing(null); clearPicked(); toggle(); }} /> : undefined}>
+        className="speed-switch" onClick={() => { clear(); toggle(); }} /> : undefined}>
       {chartIndex === 0 && waves.map(wave => <WaveBracket key={"wave:" + wave.name} wave={wave} route={route} zoom={zoom} />)}
-      {route.events.map((item, index) => (item.kind === "traffic_light") === (chart.add === "traffic_light") ? marker(item, index) : null)}
+      {route.events.map((item, index) => inChart(item, chart) ? marker(item, index) : null)}
+      {band?.chart === chart.title && <div className="zoom-band" style={{
+        left: percentIn(band.span[0], zoom.view) + "%", right: 100 - percentIn(band.span[1], zoom.view) + "%",
+      }} />}
     </Chart>)}
-    {editing && <EventForm editing={editing} edit={setEditing} route={route} settings={settings} save={() => save(editing)}
+    {/* Below the charts, so that showing it leaves the markers where they are. */}
+    {enabled && <SelectionBar route={route} selected={selected} change={change} clear={clear} />}
+    {editing && <EventForm editing={editing} edit={setEditing} close={clear} route={route} settings={settings} save={() => save(editing)}
       leaveWave={() => leave(editing.index!, false)} remove={() => leave(editing.index!, true)} />}
   </div>;
 }
