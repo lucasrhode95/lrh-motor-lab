@@ -37,7 +37,7 @@ def test_launch_converges_and_objective_selects_its_intensity(bike):
                     step_min_m=step,
                     reference_weight=0.1,
                     finish="rolling",
-                    initial_fuel_l=4,
+                    initial_fuel_share=0.5,
                     clutch_penalty_ml=0,
                     # Isolate the objective's effect from the lugging zone,
                     # which lifts the gentlest launch above its ceiling.
@@ -122,12 +122,11 @@ def test_solver_persists_selected_transitions(fixture, bike):
         )
 
 
-def test_fuel_is_optional_and_defaults_to_a_full_tank(bike):
+def test_fuel_is_optional_and_defaults_to_half_a_tank(bike):
     settings = Settings()
-    assert settings.initial_fuel_l == 10
     assert settings.clutch_penalty_ml == 0.1
-    assert settings.fuel_in_tank_l(bike) == bike.chassis.tank_l
-    empty = Settings(initial_fuel_l=None)
+    assert settings.fuel_in_tank_l(bike) == bike.chassis.tank_l / 2
+    empty = Settings(initial_fuel_share=None)
     route = flat_route()
     model = ManualModel(route, bike, empty, estimate_curve(bike.engine))
     assert model.initial_fuel == float("inf")

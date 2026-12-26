@@ -108,7 +108,7 @@ def start_run(api):
     project = api.post("/api/projects", json={"name": "Bench"}).json()
     path = f"/api/projects/{project['id']}"
     draft = api.get(path).json()["draft"]
-    draft["settings"]["initial_fuel_l"] = None
+    draft["settings"]["initial_fuel_share"] = None
     run = api.post(f"{path}/runs", json=draft)
     assert run.status_code == 202, run.text
     return f"{path}/runs/{run.json()['id']}"

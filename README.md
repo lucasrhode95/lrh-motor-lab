@@ -38,7 +38,7 @@ Then open <http://127.0.0.1:8000>.
 1. Choose **New project**.
 2. Press **Route from map**. Click the start and the destination, then **Build route**.
 3. In the top bar, press the vehicle's name to pick a vehicle.
-4. Next to it, press the settings to pick a goal and the fuel in the tank.
+4. Next to it, press the settings to pick a goal and how full the tank is.
 5. Press **Run simulation**.
 
 The draft saves itself. Each run is kept with its exact inputs, so you can compare

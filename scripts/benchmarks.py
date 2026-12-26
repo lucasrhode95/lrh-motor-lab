@@ -67,7 +67,7 @@ def best_ride(vehicle: Vehicle, speed: float, length: float) -> dict[str, Any]:
             start_speed_mps=speed,
             finish="start_speed",
             payload_kg=PAYLOAD_KG,
-            initial_fuel_l=None,
+            initial_fuel_share=None,
         )
         trip = solve(route, vehicle, settings)
         late = trip["summary"]["travel_time_s"] / (length / speed)
@@ -170,7 +170,7 @@ def grid(vehicles: dict[str, Vehicle]) -> None:
     row("---", "---:", "---:", "---:", "---:")
     for vehicle in vehicles.values():
         for step in (0.5, 1.0, 2.0):
-            settings = Settings(speed_step_mps=step, initial_fuel_l=None)
+            settings = Settings(speed_step_mps=step, initial_fuel_share=None)
             trip = solve(hills(4000.0), vehicle, settings)
             summary = trip["summary"]
             row(
@@ -184,7 +184,7 @@ def grid(vehicles: dict[str, Vehicle]) -> None:
 
 def cuts(vehicles: dict[str, Vehicle]) -> None:
     """A route planned whole and the same route planned in stretches."""
-    settings = Settings(initial_fuel_l=None)
+    settings = Settings(initial_fuel_share=None)
     route = hills(20_000.0)
     row("Vehicle", "Planned", "Score", "Time", "Fuel")
     row("---", "---", "---:", "---:", "---:")
