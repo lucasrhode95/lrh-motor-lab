@@ -132,6 +132,7 @@ button.drag-handle:active { cursor: grabbing; }
 .route-event-pin.selected { border-radius: 50%; background: var(--panel); box-shadow: 0 0 0 3px var(--accent); }
 .route-event-pin.wave-dot { filter: none; }
 .wave-dot i { width: 10px; height: 10px; border: 2px solid var(--wave-color); border-radius: 50%; background: white; }
+.map-holder.selecting, .map-holder.selecting .leaflet-interactive { cursor: crosshair; }
 .map-select-box { position: absolute; z-index: 800; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 1px solid var(--accent); pointer-events: none; }
 .road-override { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; font-size: .76rem; color: var(--muted); }
 .road-override label { display: flex; align-items: center; gap: .15rem; white-space: nowrap; }

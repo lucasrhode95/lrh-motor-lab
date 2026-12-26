@@ -23,7 +23,7 @@ export type PointRef = "start" | "end" | number;
 type MapSelect = (events: RouteEvent[], add: boolean, clicked?: Anchor) => void;
 const emptyTrack: Track = [];
 
-/** Drag with Ctrl or Shift to draw a box. A plain drag still moves the map. Returns the cleanup. */
+/** Drag with Ctrl or Shift to draw a box, with a crosshair while the key is down. A plain drag still moves the map. Returns the cleanup. */
 function boxSelect(view: L.Map, done: (box: L.Bounds) => void) {
   const holder = view.getContainer();
   const press = (event: MouseEvent) => {
@@ -62,6 +62,10 @@ function boxSelect(view: L.Map, done: (box: L.Bounds) => void) {
   };
   const mounted = new AbortController();
   holder.addEventListener("mousedown", press, { capture: true, signal: mounted.signal });
+  // The keys may go down before the pointer comes over the map, or while another part of the page has the focus.
+  const aim = (event: KeyboardEvent | MouseEvent) => holder.classList.toggle("selecting", addsToSelection(event));
+  for (const type of ["keydown", "keyup", "mousemove"] as const) window.addEventListener(type, aim, { signal: mounted.signal });
+  window.addEventListener("blur", () => holder.classList.remove("selecting"), { signal: mounted.signal });
   return () => mounted.abort();
 }
 
