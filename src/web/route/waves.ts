@@ -10,7 +10,9 @@ export const isLight = (event: RouteEvent) => event.kind === "traffic_light";
 /** A light whose colour is only known on seeing it. */
 export const isUncertain = (event: RouteEvent) => isLight(event) && event.mode === "probabilistic";
 
-export const waveColors = ["#a78bfa", "#60a5fa", "#e879f9", "#38bdf8", "#c084fc"];
+const waveColors = ["#a78bfa", "#60a5fa", "#e879f9", "#38bdf8", "#c084fc"];
+/** The colour of a wave on the charts and the map. */
+export const waveColor = (waves: Wave[], name: string) => waveColors[waves.findIndex(wave => wave.name === name) % waveColors.length];
 
 /** The lights of one wave in route order. */
 export const waveMembers = (events: RouteEvent[], name: string) =>

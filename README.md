@@ -87,9 +87,11 @@ Four tabs share one zoom: **Speed**, **Terrain**, **Events** and **Weather**.
 - **Select lights and signs** by clicking them on the map or by dragging across them, on
   the map or on their chart. Hold Ctrl or Shift to add to the selection. It holds
   lights or signs, never both: a square over both takes the lights, or the signs when
-  you add to selected signs. Drag the map with the right button to move it.
+  you add to selected signs. Select several to delete them together. Drag the map with
+  the right button to move it.
 - **Traffic lights** can have their own cycle, or follow a wave: select several and
-  press **Sync lights**.
+  press **Sync**. The map then shows the first light of the wave, and a line with a dot
+  for each light that follows it.
 - **Switches** turn speed targets or events off for a run without deleting them.
 
 ## Comparing plans fairly

@@ -12,7 +12,7 @@ import type { EventSelection } from "./eventselection";
 import { rounded } from "./fields";
 import { addsToSelection, DRAG_PX, followPointer } from "./pointer";
 import type { Anchor } from "./pointer";
-import { amberFromLimit, isLight, isUncertain, joinWave, leaveWave, placementIssue, retimeWaves, waveColors, waveMembers } from "./waves";
+import { amberFromLimit, isLight, isUncertain, joinWave, leaveWave, placementIssue, retimeWaves, waveColor, waveMembers } from "./waves";
 
 const eventCharts = [
   {
@@ -28,8 +28,7 @@ const eventCharts = [
 const lightColors = { open: "#39bd8b", closed: "#ef6868", probabilistic: "#f2b84b" };
 const markerColor = (item: RouteEvent) => item.kind === "traffic_light" ? lightColors[item.mode ?? "probabilistic"]
   : item.kind === "stop_sign" ? "#ef6868" : "#a7b4c0";
-const waveStyle = (waves: Wave[], name: string) =>
-  ({ "--wave-color": waveColors[Math.max(waves.findIndex(wave => wave.name === name), 0) % waveColors.length] }) as CSSProperties;
+const waveStyle = (waves: Wave[], name: string) => ({ "--wave-color": waveColor(waves, name) }) as CSSProperties;
 
 /** The line over a wave's lights, with a tick at each. */
 function WaveBracket({ wave, route, zoom }: { wave: Wave; route: Route; zoom: Zoom }) {
@@ -43,9 +42,9 @@ function WaveBracket({ wave, route, zoom }: { wave: Wave; route: Route; zoom: Zo
   </div>;
 }
 
-/** Counts the selected lights or signs, and offers to tie lights into a green wave. */
-function SelectionBar({ route, selected, change, clear }: {
-  route: Route; selected: ReadonlySet<RouteEvent>; change: (route: Route) => void; clear: () => void;
+/** Counts the selected lights or signs, and offers to delete them or to tie lights into a green wave. */
+function SelectionBar({ route, selected, change, remove, clear }: {
+  route: Route; selected: ReadonlySet<RouteEvent>; change: (route: Route) => void; remove: (events: RouteEvent[]) => void; clear: () => void;
 }) {
   const [speed, setSpeed] = useState(50);
   const [issue, setIssue] = useState("");
@@ -53,6 +52,7 @@ function SelectionBar({ route, selected, change, clear }: {
   const chosen = route.events.filter(item => selected.has(item));
   const lights = route.events.flatMap((item, index) => selected.has(item) && isUncertain(item) ? [index] : []);
   if (chosen.length < 2) return null;
+  const count = `${chosen.length} ${isLight(chosen[0]) ? "lights" : "signs"}`;
   function sync() {
     const name = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(letter => !waves.some(wave => wave.name === letter));
     if (!name) { setIssue("Every wave letter is in use."); return; }
@@ -62,11 +62,12 @@ function SelectionBar({ route, selected, change, clear }: {
     else change({ ...route, ...next });
   }
   return <div className="wave-bar">
-    <span>{chosen.length} {isLight(chosen[0]) ? "lights" : "signs"} selected</span>
+    <span>{count} selected</span>
     {lights.length >= 2 && <>
       <Numeric label="Wave speed (km/h)" value={speed} min={5} max={180} step={1} change={value => value !== null && setSpeed(value)} />
       <button type="button" className="primary" onClick={sync}>Sync {lights.length} lights</button>
     </>}
+    <button type="button" className="danger" onClick={() => remove(chosen)}>Delete {count}</button>
     <button type="button" onClick={clear}>Clear</button>
     {issue && <p className="error" role="alert">{issue}</p>}
   </div>;
@@ -122,9 +123,16 @@ export function EventsCharts({ route, settings, cursor, zoom, selection, change,
     const amber = light.amber_s ?? amberFromLimit(speedTargetAt(route, "max_speed_mps", light.distance_m));
     return green < 5 || cycle - green - amber < 5 ? "A light needs at least 5 s of green and 5 s of red." : "";
   }
-  function leave(index: number, remove: boolean) {
-    const left = leaveWave(route.events, waves, index);
-    change({ ...route, waves: left.waves, events: remove ? left.events.toSpliced(index, 1) : left.events });
+  function leave(index: number) {
+    change({ ...route, ...leaveWave(route.events, waves, index) });
+    clear();
+  }
+  /** Each event leaves its wave first, which hands the timing on to the lights that stay. */
+  function remove(events: RouteEvent[]) {
+    const gone = new Set(events.map(item => route.events.indexOf(item)));
+    let left = { events: route.events, waves };
+    for (const index of gone) left = leaveWave(left.events, left.waves, index);
+    change({ ...route, waves: left.waves, events: left.events.filter((_, index) => !gone.has(index)) });
     clear();
   }
   /** Move an event; the event being edited follows to its new place in the sorted list. */
@@ -228,8 +236,8 @@ export function EventsCharts({ route, settings, cursor, zoom, selection, change,
       }} />}
     </Chart>)}
     {/* Below the charts, so that showing it leaves the markers where they are. */}
-    {enabled && <SelectionBar route={route} selected={selected} change={change} clear={clear} />}
+    {enabled && <SelectionBar route={route} selected={selected} change={change} remove={remove} clear={clear} />}
     {editing && <EventForm editing={editing} edit={setEditing} close={clear} route={route} settings={settings} save={() => save(editing)}
-      leaveWave={() => leave(editing.index!, false)} remove={() => leave(editing.index!, true)} />}
+      leaveWave={() => leave(editing.index!)} remove={() => remove([route.events[editing.index!]])} />}
   </div>;
 }
