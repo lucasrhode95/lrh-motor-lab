@@ -80,7 +80,8 @@ def test_stretches_keep_warming_up(vehicle, monkeypatch):
     monkeypatch.setattr(stretches, "SHORTEST_M", 1500)
     monkeypatch.setattr(stretches, "LONGEST_M", 2500)
     monkeypatch.setattr(stretches, "MAX_WORKERS", 2)
-    settings = Settings(speed_step_mps=1, cold_start_m=0)
+    # Slowing down is free at the ends of a stretch, which would count in ones this short.
+    settings = Settings(speed_step_mps=1, cold_start_m=0, avoid_pulse_and_glide=False)
     route = road(5000)
     trip, whole = solve_trip(route, vehicle, settings), solve(route, vehicle, settings)
     assert stretches.find_cuts(route, settings.step_min_m)
