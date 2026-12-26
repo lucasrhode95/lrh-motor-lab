@@ -1,5 +1,5 @@
 import type { Series, View } from "../chart";
-import type { Sample } from "../model";
+import type { Sample, Trip } from "../model";
 
 /** Converts a position between the distance and time axes along the plan. */
 export function convert(samples: Pick<Sample, "distance_m" | "time_s" | "speed_mps">[], position: number, toTime: boolean) {
@@ -23,6 +23,9 @@ export function convert(samples: Pick<Sample, "distance_m" | "time_s" | "speed_m
   return to(a) + share * (to(b) - to(a));
 }
 
+/** Steps that make round ticks, times a power of ten. */
+const roundSteps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10];
+
 /** Three evenly spaced round ticks covering the values visible in a zoomed view. */
 export function fitTicks(series: Series[], [start, end]: View, fallback: number[]) {
   let low = Infinity;
@@ -36,12 +39,12 @@ export function fitTicks(series: Series[], [start, end]: View, fallback: number[
     }
   });
   if (!Number.isFinite(low)) return fallback;
-  const spread = Math.max(high - low, Math.abs(high) * 0.02, 1e-6);
+  const spread = Math.max(high - low, Math.abs(high) * 0.02, 0.4);
   const magnitude = 10 ** Math.floor(Math.log10(spread / 2));
-  for (const factor of [1, 2, 2.5, 5, 10, 20]) {
+  for (const factor of [...roundSteps, 20]) {
     const step = factor * magnitude;
     const first = Math.floor(low / step) * step;
-    if (first + 2 * step >= high) return [first, first + step, first + 2 * step];
+    if (first + 2 * step >= high - 1e-6 * spread) return [first, first + step, first + 2 * step];
   }
   return fallback;
 }
@@ -49,6 +52,19 @@ export function fitTicks(series: Series[], [start, end]: View, fallback: number[
 /** Ticks from zero to a round number above `max`. */
 export function yTicks(max: number) {
   const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, max) / 2));
-  const step = ([1, 2, 2.5, 5, 10].find(factor => 2 * magnitude * factor >= max) ?? 10) * magnitude;
+  const step = (roundSteps.find(factor => 2 * magnitude * factor >= max) ?? 10) * magnitude;
   return [0, step, step * 2];
+}
+
+/** What a stretch of the trip took. `view` is in seconds when `byTime`, else in metres. */
+export function stretchTotals({ telemetry }: Trip, density: number, view: View, byTime: boolean) {
+  const [from, to] = view.map(position => byTime ? position : convert(telemetry, position, true));
+  const fuelAt = (time: number) => {
+    const next = telemetry.findIndex(sample => sample.time_s > time);
+    if (next < 0) return telemetry.at(-1)!.fuel_kg;
+    const [a, b] = [telemetry[next - 1], telemetry[next]];
+    return a.fuel_kg + (b.fuel_kg - a.fuel_kg) * (time - a.time_s) / (b.time_s - a.time_s);
+  };
+  const [start, end] = byTime ? view.map(position => convert(telemetry, position, false)) : view;
+  return { start, end, seconds: to - from, litres: (fuelAt(to) - fuelAt(from)) / density };
 }
