@@ -13,6 +13,10 @@ from .edges import Edges, PlanRow, Wait
 from .motion import corner_load
 from .route_model import RouteModel
 
+# A glide ends on a speed of the grid, and the brakes take up the difference. That
+# is rounding and not a choice of the plan, so braking this light shows as none.
+ROUNDING_MPS2 = 0.1
+
 
 @dataclass(slots=True)
 class Tracking:
@@ -153,10 +157,12 @@ def plan_result(
         road = model.interval_road(left, right)
         length, mid_speed = right - left, (v0 + v1) / 2
         loads = road_loads(road, vehicle, mid_speed, model.mass)
-        brake_fraction = brake / min(
-            model.road.grip[index],
-            model.mass * vehicle.chassis.brake_limit_mps2,
-        )
+        brake_fraction = 0.0
+        if brake > ROUNDING_MPS2 * model.mass:
+            brake_fraction = brake / min(
+                model.road.grip[index],
+                model.mass * vehicle.chassis.brake_limit_mps2,
+            )
         trace = model.trace(row, duration, loads.density)
         motion_time = duration - trace.hold_s
         acceleration = (v1 - v0) / motion_time

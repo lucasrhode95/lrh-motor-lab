@@ -75,6 +75,12 @@ def test_pulse_and_glide_beats_steady_cruise_at_low_speed(bike, matched):
     assert result["summary"]["fuel_l"] < 0.95 * steady_l
 
 
+def test_landing_a_glide_on_the_speed_grid_is_not_braking(matched):
+    plan = matched(40)["plan"]
+    assert any(step["brake_force_n"] > 0 for step in plan)
+    assert all(step["brake"] == 0 for step in plan)
+
+
 def test_clutch_cycle_penalty_trades_fuel_for_fewer_cycles(matched):
     free = matched(40)
     penalized = matched(40, clutch_penalty_ml=0.2)
