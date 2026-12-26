@@ -1,12 +1,13 @@
 import { Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
-import { Advanced } from "../advanced";
+import { Advanced, setupSummary } from "../advanced";
 import { MapPage } from "../map/page";
 import { api, isPending, projectPath, runPath } from "../model";
-import type { Draft, Profile, ProjectDetail, Result, Run, RunInfo, Settings } from "../model";
-import { Results } from "../results/page";
-import { RouteEditor } from "../route/editor";
+import type { Draft, Profile, ProjectDetail, Result, Route, Run, RunInfo, Settings } from "../model";
+import { TripPage } from "../trip/page";
+import type { Shown } from "../trip/page";
+import type { SubjectName } from "../trip/subjects";
 import { Vehicles } from "../vehicle/page";
 import { useAutosave } from "./autosave";
 import { Layout } from "./layout";
@@ -14,12 +15,19 @@ import type { Tab } from "./layout";
 import type { Location, Navigate, Unsaved } from "./navigation";
 import { RunPicker } from "./runpicker";
 
+/** Whether the graphs of one route still line up with another: same length and same track. */
+function sameRoad(a: Route, b: Route) {
+  const ends = ({ length_m, track }: Route) => JSON.stringify([length_m, track?.length, track?.[0], track?.at(-1)]);
+  return ends(a) === ends(b);
+}
+
 export function Workspace({ location, navigate, unsavedRef }: {
   location: Location & { project: string }; navigate: Navigate; unsavedRef: MutableRefObject<Unsaved>;
 }) {
   const { project: id, run: runId } = location;
   const draftUrl = `${projectPath(id)}?view=draft`;
-  const [tab, setTab] = useState<Tab>("Results");
+  const [tab, setTab] = useState<Tab>("Trip");
+  const [chosenSubject, setSubject] = useState<SubjectName>();
   const [detail, setDetail] = useState<ProjectDetail>();
   const [draft, setDraft] = useState<Draft>();
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -31,7 +39,7 @@ export function Workspace({ location, navigate, unsavedRef }: {
   const [busy, setBusy] = useState(false);
   const [vehicleDirty, setVehicleDirty] = useState(false);
   // Counts the views opened by the user. Editing a run turns it into the draft in
-  // place, so the editor keeps its state and the count stays the same.
+  // place, so the page keeps what is selected and the count stays the same.
   const [view, setView] = useState(0);
   const forking = useRef(false);
   const pendingDraft = draft !== detail?.draft;
@@ -42,14 +50,28 @@ export function Workspace({ location, navigate, unsavedRef }: {
   unsavedRef.current.vehicle = vehicleDirty;
   const current = runInfo?.status.id === runId ? runInfo : undefined;
   const run = current?.status ?? detail?.runs.find(item => item.id === runId);
-  const result = savedResult?.run === runId ? savedResult?.result : undefined;
   // A run that can't be opened leaves the draft in the editors.
   const displayed = runId ? current?.request.draft ?? (runError ? draft : undefined) : draft;
+  // While a run loads, the settings before it stay on screen.
+  const lastDisplayed = useRef<Draft>(undefined);
+  if (displayed) lastDisplayed.current = displayed;
+  const onScreen = displayed ?? lastDisplayed.current;
   const activeProfile = profiles.find(profile => profile.id === displayed?.vehicle_id);
   const activeRun = detail?.runs.some(item => isPending(item.status)) ?? false;
   const runVehicle = current?.request.vehicle;
   // Show the vehicle as it was only when its profile has changed since.
   const snapshot = runVehicle && JSON.stringify(runVehicle) !== JSON.stringify(activeProfile?.vehicle) ? runVehicle : undefined;
+
+  /** The result to show. A draft or a running simulation keeps the last one opened, if it is of the same road. */
+  function shownResult(): Shown | undefined {
+    const from = detail?.runs.find(item => item.id === savedResult?.run);
+    if (!from || !savedResult) return undefined;
+    const { run: of, result } = savedResult;
+    if (of === runId) return { run: from, result, stale: false };
+    const waiting = !runId || run && (isPending(run.status) || run.status === "completed") && !runError;
+    if (!waiting || !onScreen || !sameRoad(result.request.draft.route, onScreen.route)) return undefined;
+    return { run: from, result, stale: !!runId || !(detail!.draft_was_run && detail!.runs[0].id === of) };
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -98,7 +120,7 @@ export function Workspace({ location, navigate, unsavedRef }: {
     else setView(previous => previous + 1);
   }, [runId]);
 
-  useEffect(() => { if (location.map) setTab("Route"); }, [location.map]);
+  useEffect(() => { if (location.map) { setTab("Trip"); setSubject("Road"); } }, [location.map]);
 
   useEffect(() => {
     if (!activeRun || isPending(run?.status ?? "completed")) return;
@@ -178,7 +200,7 @@ export function Workspace({ location, navigate, unsavedRef }: {
       const status = await api<Run>(`${projectPath(id)}/runs`, "POST", next);
       setDraft(next);
       setDetail(previous => previous && { ...previous, draft: next, draft_was_run: true, runs: [status, ...previous.runs] });
-      setTab("Results");
+      setTab("Trip");
       navigate(runPath(id, status.id));
     } catch (problem) { setError((problem as Error).message); }
     finally { setBusy(false); }
@@ -200,7 +222,9 @@ export function Workspace({ location, navigate, unsavedRef }: {
   const state = runId ? { key: "readonly", label: "Saved run", help: "Edit anything to start a new draft from this run." }
     : draftIssue ? { key: "unsaved", label: "Not saved", help: draftIssue }
     : { key: "saved", label: pendingDraft ? "Saving…" : "Saved", help: "The draft saves itself." };
-  return <Layout navigate={navigate} tab={tab} setTab={selectTab} project={detail.project} action={<>
+  return <Layout navigate={navigate} tab={tab} setTab={selectTab} project={detail.project} names={onScreen && {
+    Vehicle: (snapshot ?? activeProfile?.vehicle)?.name, Simulation: setupSummary(onScreen.settings, onScreen.route),
+  }} action={<>
     <span className={`draft-state ${state.key}`} title={state.help}>{state.label}</span>
     <RunPicker runs={detail.runs} run={run} pick={pick} />
     <button className="primary run-button" aria-label="Run simulation" title={activeRun ? "A simulation is already running" : undefined}
@@ -210,23 +234,24 @@ export function Workspace({ location, navigate, unsavedRef }: {
   </>}>
     {error && <p className="error top-error" role="alert">{error}</p>}
     {!runId && draftIssue && <p className="error top-error" role="alert">The draft is not saved. {draftIssue}</p>}
-    <main className="project-main" aria-busy={busy}>
-      {tab === "Results" && defaults && <Results project={detail.project} run={run} result={result} error={runError} defaults={defaults} edit={() => selectTab("Route")} />}
-      {tab === "Route" && displayed && <RouteEditor key={view} draft={displayed} change={edit}
+    <main className="project-main" aria-busy={busy} inert={!displayed}>
+      {!onScreen && <p className={runError ? "error top-error" : "top-error"} role={runError ? "alert" : "status"}>{runError || "Loading run…"}</p>}
+      {tab === "Trip" && onScreen && defaults && <TripPage project={detail.project.id} run={run} runError={runError} shown={shownResult()} draft={onScreen}
+        opened={view} defaults={defaults} subject={chosenSubject ?? (detail.runs.length ? "Overview" : "Road")} show={setSubject} change={edit}
         openMap={() => {
           const map = `${projectPath(id)}/map`;
-          if (runId) edit(displayed, { url: map }); else navigate(map);
+          if (runId) edit(onScreen, { url: map }); else navigate(map);
         }} />}
-      {tab === "Vehicle" && displayed && <Vehicles key={view} profiles={profiles} selected={displayed.vehicle_id}
+      {tab === "Vehicle" && onScreen && <Vehicles key={view} profiles={profiles} selected={onScreen.vehicle_id}
         snapshot={snapshot} choose={chooseVehicle} edit={setVehicleDirty} dirty={vehicleDirty}
         saved={record => {
           setProfiles(previous => [...previous.filter(item => item.id !== record.id), record]);
           chooseVehicle(record.id);
         }} />}
-      {tab === "Simulation" && displayed && defaults && <Advanced settings={displayed.settings} defaults={defaults}
+      {tab === "Simulation" && onScreen && defaults && <Advanced settings={onScreen.settings} defaults={defaults}
         tankCapacity={(snapshot ?? activeProfile?.vehicle)?.chassis.tank_l}
         automatic={(snapshot ?? activeProfile?.vehicle)?.drivetrain.kind === "automatic"}
-        update={settings => { edit({ ...displayed, settings }); }} />}
+        update={settings => { edit({ ...onScreen, settings }); }} />}
     </main>
   </Layout>;
 }

@@ -100,7 +100,8 @@ function fraction(event: PointerEvent, element = event.currentTarget) {
   return bounds((event.clientX - box.left) / box.width, 0, 1);
 }
 
-function valueAt(series: Series, position: number) {
+/** The value of a line at a position, or undefined where it has none. */
+export function seriesAt(series: Series, position: number) {
   const values = series.values;
   if (!values.length || position < values[0][0] || position > values.at(-1)![0]) return undefined;
   let low = 0;
@@ -118,23 +119,32 @@ function valueAt(series: Series, position: number) {
   return value + (next - value) * (position - start) / (end - start);
 }
 
-/** Extra labelled values shown in a chart's hover readout. */
+/** Extra labelled values shown beside the hovered position. */
 export type Detail = { label: string; value: string };
 
-/** The crosshair, the shaded span and the readout at the hovered position. */
-function Hover({ cursor, series, view, unit, tickLabel, details, highlight }: {
-  cursor: Cursor; series: Series[]; view: View; unit: string;
-  tickLabel?: (value: number) => string;
+/** Each line's name, and its value at the hovered position. */
+function Values({ cursor, series, view, unit, tickLabel }: {
+  cursor: Cursor; series: Series[]; view: View; unit: string; tickLabel?: (value: number) => string;
+}) {
+  const position = useCursorPosition(cursor);
+  return <div className="chart-values">{series.map(line => {
+    const value = position !== null && visibleIn(position, view) ? seriesAt(line, position) : undefined;
+    return <div key={line.key} style={{ color: line.color }}>
+      {series.length > 1 && <><i style={{ borderTopStyle: line.dash ? "dashed" : "solid", opacity: line.opacity }} /><span>{line.label}</span></>}
+      {value !== undefined && <strong>{tickLabel ? tickLabel(value) : number(value, 1)}{unit && series.length === 1 ? ` ${unit}` : ""}</strong>}
+    </div>;
+  })}</div>;
+}
+
+/** The crosshair, the shaded span and the details at the hovered position. */
+function Hover({ cursor, view, details, highlight }: {
+  cursor: Cursor; view: View;
   details?: (position: number) => Detail[];
   highlight?: (position: number) => View | null;
 }) {
   const position = useCursorPosition(cursor);
   if (position === null || !visibleIn(position, view)) return null;
-  const readouts = series.flatMap(line => {
-    const value = valueAt(line, position);
-    return value === undefined ? [] : [{ ...line, value }];
-  });
-  const extra = details?.(position) ?? [];
+  const rows = details?.(position) ?? [];
   const shaded = highlight?.(position);
   const left = percentIn(position, view);
   return <>
@@ -143,28 +153,24 @@ function Hover({ cursor, series, view, unit, tickLabel, details, highlight }: {
       left: `${Math.max(0, percentIn(shaded[0], view))}%`,
       right: `${Math.max(0, 100 - percentIn(shaded[1], view))}%`,
     }} />}
-    {readouts.length + extra.length > 0 && <div className={`chart-readout ${left > 50 ? "look-left" : ""}`}
-      style={{ left: `${left}%` }} aria-hidden="true">
-      {readouts.map(line => <div key={line.key}>
-        <span className="readout-dot" style={{ background: line.color }} />
-        <span>{line.label}</span><strong>{tickLabel ? tickLabel(line.value) : number(line.value, 2)}{unit ? ` ${unit}` : ""}</strong>
-      </div>)}
-      {extra.map((row, index) => <div key={row.label} className={index === 0 && readouts.length ? "readout-detail first" : "readout-detail"}>
-        <span /><span>{row.label}</span><strong>{row.value}</strong>
-      </div>)}
+    {rows.length > 0 && <div className={`chart-readout ${left > 50 ? "look-left" : ""}`} style={{ left: `${left}%` }} aria-hidden="true">
+      {rows.map(row => <div key={row.label}><span>{row.label}</span><strong>{row.value}</strong></div>)}
     </div>}
   </>;
 }
 
-export function Chart({ title, unit, help, series, range, ticks, length, cursor, pointerDown, actions, children, zoom, details, highlight, disabled, headingAction, tickLabel }: {
+export function Chart({ title, unit, help, series, range, ticks, length, cursor, pointerDown, click, actions, children, zoom, details, highlight, disabled, headingAction, tickLabel }: {
   title: string; unit: string; series: Series[]; range: [number, number]; length: number; cursor: Cursor;
   help?: string;
-  pointerDown?: (event: PointerEvent<HTMLDivElement>) => void; actions?: ReactNode; children?: ReactNode; ticks?: number[];
+  /** Takes over a press on the chart. Returning false leaves it to the chart: a drag zooms to a section, a click calls `click`. */
+  pointerDown?: (event: PointerEvent<HTMLDivElement>) => boolean | void;
+  click?: (event: PointerEvent<HTMLDivElement>) => void;
+  actions?: ReactNode; children?: ReactNode; ticks?: number[];
   zoom?: Zoom;
   disabled?: boolean; headingAction?: ReactNode;
   /** Text for a tick or readout value, in place of the number. */
   tickLabel?: (value: number) => string;
-  /** Readout rows for the hovered position, after the series values. */
+  /** More about the hovered position than the values of the lines. */
   details?: (position: number) => Detail[];
   /** Span to shade around the hovered position, in axis units. */
   highlight?: (position: number) => View | null;
@@ -200,12 +206,14 @@ export function Chart({ title, unit, help, series, range, ticks, length, cursor,
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
   }, []);
-  const selectDown = !disabled && zoom && !pointerDown ? (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !event.isPrimary || event.pointerType === "touch") return;
+  const press = (event: PointerEvent<HTMLDivElement>) => {
+    if (pointerDown && pointerDown(event) !== false) return;
+    // A finger scrolls the page, unless the chart does something with a tap.
+    if (event.button !== 0 || !event.isPrimary || event.pointerType === "touch" && !click) return;
     const start = fraction(event);
     setBand([start, start]);
     event.currentTarget.setPointerCapture(event.pointerId);
-  } : undefined;
+  };
   const selectMove = (event: PointerEvent<HTMLDivElement>) => {
     if (band) setBand([band[0], fraction(event)]);
   };
@@ -215,78 +223,69 @@ export function Chart({ title, unit, help, series, range, ticks, length, cursor,
     const width = event.currentTarget.getBoundingClientRect().width;
     setBand(null);
     if (Math.abs(end - band[0]) * width >= 6) zoom.set([at(Math.min(band[0], end)), at(Math.max(band[0], end))]);
+    else click?.(event);
   };
   const svgY = (value: number) => 100 * (high - value) / (high - low);
   const labels = ticks ?? [high, (high + low) / 2, low];
   return <section className={`chart${disabled ? " chart-disabled" : ""}`}>
-    <div className="chart-head">
+    <div className="chart-side">
       <div className="chart-title">
-        <h3>{title}</h3>
-        {headingAction}
+        <h3>{title}{unit && <small> {unit}</small>}</h3>
         {help && <Info label={title} help={help} />}
+        {headingAction}
       </div>
-      {series.length > 1 && <div className="legend">{series.map(s => <span key={s.key} style={{ opacity: s.opacity ?? 1 }}><i style={{ color: s.color, borderTopStyle: s.dash ? "dashed" : "solid" }} />{s.label}</span>)}</div>}
       {actions}
+      {!disabled && <Values cursor={cursor} series={series} view={view} unit={unit} tickLabel={tickLabel} />}
     </div>
-    <div className="chart-row">
-      <div className="ticks" aria-hidden="true">{labels.map(value => <span key={value} style={{ top: `${svgY(value)}%` }}>{tickLabel ? tickLabel(value) : number(value, 1)}</span>)}</div>
-      <div ref={plot} className={`plot ${pointerDown ? "editable" : ""} ${selectDown ? "zoomable" : ""}`} aria-label={`${title} chart`} aria-disabled={disabled || undefined}
-        onPointerDown={disabled ? undefined : pointerDown ?? selectDown} onPointerMove={disabled ? undefined : event => { cursor.set(at(fraction(event))); selectMove(event); }}
-        onPointerUp={selectUp} onPointerCancel={() => setBand(null)} onPointerLeave={event => { if (!event.buttons) cursor.set(null); }}
-        onDoubleClick={!disabled && zoom && !pointerDown ? zoom.reset : undefined}>
-        {unit && <span className="chart-unit">{unit}</span>}
-        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-          {[0, 250, 500, 750, 1000].map(x => <line key={x} className="gridline" x1={x} x2={x} y1="0" y2="100" />)}
-          {labels.map(value => <line key={value} className="gridline" x1="0" x2="1000" y1={svgY(value)} y2={svgY(value)} />)}
-          {series.map(line => {
-            let prior: number | undefined;
-            const path = line.values.map(([position, value]) => {
-              const x = 1000 * (position - view[0]) / span;
-              if (!Number.isFinite(value)) {
-                const gap = line.step && prior !== undefined ? `L ${x} ${prior}` : "";
-                prior = undefined;
-                return gap;
-              }
-              const y = svgY(value);
-              const command = prior === undefined ? `M ${x} ${y}` : line.step ? `L ${x} ${prior} L ${x} ${y}` : `L ${x} ${y}`;
-              prior = y;
-              return command;
-            }).join(" ");
-            return <path key={line.key} d={path} className="series" stroke={line.color} opacity={line.opacity} strokeDasharray={line.dash ? "5 4" : undefined} />;
-          })}
-        </svg>
-        {!disabled && <Hover cursor={cursor} series={series} view={view} unit={unit} tickLabel={tickLabel} details={details} highlight={highlight} />}
-        {band && <div className="zoom-band" style={{ left: `${100 * Math.min(...band)}%`, width: `${100 * Math.abs(band[1] - band[0])}%` }} />}
-        {children}
-      </div>
+    <div className="ticks" aria-hidden="true">{labels.map(value => <span key={value} style={{ top: `${svgY(value)}%` }}>{tickLabel ? tickLabel(value) : number(value, 1)}</span>)}</div>
+    <div ref={plot} className={`plot ${pointerDown || click ? "editable" : "zoomable"}`} aria-label={`${title} chart`} aria-disabled={disabled || undefined}
+      onPointerDown={disabled ? undefined : press} onPointerMove={disabled ? undefined : event => { cursor.set(at(fraction(event))); selectMove(event); }}
+      onPointerUp={selectUp} onPointerCancel={() => setBand(null)}
+      onDoubleClick={!disabled && zoom && !pointerDown && !click ? zoom.reset : undefined}>
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+        {[0, 250, 500, 750, 1000].map(x => <line key={x} className="gridline" x1={x} x2={x} y1="0" y2="100" />)}
+        {labels.map(value => <line key={value} className="gridline" x1="0" x2="1000" y1={svgY(value)} y2={svgY(value)} />)}
+        {series.map(line => {
+          let prior: number | undefined;
+          const path = line.values.map(([position, value]) => {
+            const x = 1000 * (position - view[0]) / span;
+            if (!Number.isFinite(value)) {
+              const gap = line.step && prior !== undefined ? `L ${x} ${prior}` : "";
+              prior = undefined;
+              return gap;
+            }
+            const y = svgY(value);
+            const command = prior === undefined ? `M ${x} ${y}` : line.step ? `L ${x} ${prior} L ${x} ${y}` : `L ${x} ${y}`;
+            prior = y;
+            return command;
+          }).join(" ");
+          const filled = series.length === 1 && line.values.length > 0 && line.values.every(([, value]) => Number.isFinite(value));
+        const edge = (position: number) => 1000 * (position - view[0]) / span;
+        return <g key={line.key}>
+          {filled && <path d={`${path} L ${edge(line.values.at(-1)![0])} 100 L ${edge(line.values[0][0])} 100 Z`} fill={line.color} opacity=".13" />}
+          <path d={path} className="series" stroke={line.color} opacity={line.opacity} strokeDasharray={line.dash ? "5 4" : undefined} />
+        </g>;
+        })}
+      </svg>
+      {!disabled && <Hover cursor={cursor} view={view} details={details} highlight={highlight} />}
+      {band && <div className="zoom-band" style={{ left: `${100 * Math.min(...band)}%`, width: `${100 * Math.abs(band[1] - band[0])}%` }} />}
+      {children}
     </div>
   </section>;
 }
 
-export function Axis({ length, cursor, duration = false, view = [0, length] }: {
-  length: number; cursor: Cursor; duration?: boolean; view?: View;
-}) {
-  const position = useCursorPosition(cursor);
-  const format = (point: number) => duration ? `${number(point)} s` : `${number(point / 1000, 3)} km`;
-  return <div className="axis"><span>{view[0] === 0 ? `0 ${duration ? "s" : "km"}` : format(view[0])}</span>
-    <span>{format(position ?? (view[0] + view[1]) / 2)}</span><span>{format(view[1])}</span></div>;
-}
-
-/** Zoom buttons and a usage hint for a chart toolbar. */
-export function ZoomControls({ zoom, select = true }: { zoom: Zoom; select?: boolean }) {
+/** Zoom buttons for a stack of charts. */
+export function ZoomControls({ zoom }: { zoom: Zoom }) {
   const center = (zoom.view[0] + zoom.view[1]) / 2;
-  return <div className="zoom-controls">
-    <small>{select ? "Drag across a chart to zoom. " : ""}Ctrl + scroll or pinch zooms, Shift + scroll pans.</small>
-    <div className="zoom-buttons" role="group" aria-label="Chart zoom">
-      <IconButton icon={ZoomOut} label="Zoom out" disabled={!zoom.zoomed} onClick={() => zoom.zoomAt(center, 2)} />
-      <IconButton icon={ZoomIn} label="Zoom in" onClick={() => zoom.zoomAt(center, 0.5)} />
-      <button type="button" disabled={!zoom.zoomed} onClick={zoom.reset}>Reset zoom</button>
-    </div>
+  return <div className="zoom-buttons" role="group" aria-label="Chart zoom">
+    <IconButton icon={ZoomOut} label="Zoom out" disabled={!zoom.zoomed} onClick={() => zoom.zoomAt(center, 2)} />
+    <IconButton icon={ZoomIn} label="Zoom in" onClick={() => zoom.zoomAt(center, 0.5)} />
+    <button type="button" disabled={!zoom.zoomed} onClick={zoom.reset}>Whole trip</button>
   </div>;
 }
 
-/** Overview of the whole axis with a draggable, resizable window. */
-export function ZoomBar({ zoom }: { zoom: Zoom }) {
+/** The whole axis with a draggable, resizable window on the part in view. `children` is drawn behind it. */
+export function ZoomBar({ zoom, children }: { zoom: Zoom; children?: ReactNode }) {
   const track = useRef<HTMLDivElement>(null);
   const [start, end] = zoom.view;
   function grab(event: PointerEvent<HTMLElement>, mode: "move" | "left" | "right") {
@@ -318,6 +317,7 @@ export function ZoomBar({ zoom }: { zoom: Zoom }) {
     const half = (end - start) / 2;
     zoom.set([share * zoom.length - half, share * zoom.length + half]);
   }}>
+    {children}
     <div className="zoom-window" style={{ left: `${100 * start / zoom.length}%`, width: `${100 * (end - start) / zoom.length}%` }}
       onPointerDown={event => grab(event, "move")}>
       <span className="zoom-handle left" onPointerDown={event => grab(event, "left")} />

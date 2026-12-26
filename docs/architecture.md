@@ -79,11 +79,12 @@ to machine code by [Numba](https://numba.readthedocs.io/).
 
 | Folder | Job |
 | --- | --- |
-| `project/` | Project list, top bar, autosave, and the page that holds the four tabs |
-| `route/` | Route editor: charts, point and event forms, light waves |
+| `project/` | Project list, top bar, autosave, and what is open: the trip, the vehicle or the settings |
+| `trip/` | The trip page: its subjects, map colours, numbers, and the strip below the graphs |
+| `route/` | Editing a route: charts, point and event forms, light waves |
 | `map/` | Builds a route from points on a map |
 | `vehicle/` | Vehicle form and drawing (`docs/wireframes/*.svg`) |
-| `results/` | Key numbers, driving plan and charts of a run |
+| `results/` | The graphs, numbers and driving plan of a run |
 | `chart.tsx`, `routemap.tsx`, `inputs.tsx`, `model.ts` | Charts, map, form fields and data types they all share |
 
 **Around it:** tests in `tests/`, benchmark and calibration scripts in `scripts/`.

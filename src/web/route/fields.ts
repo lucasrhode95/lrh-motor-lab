@@ -7,17 +7,19 @@ export const defaultValues: Values = {
   elevation_m: 0, temperature_k: 293.15, headwind_mps: 0, curvature_per_m: 0,
 };
 export type Group = { title: string; unit: string; fields: readonly Field[]; names?: string[]; padding: number };
-export const groups: Group[] = [
-  { title: "Speed targets", unit: "km/h", fields: speedFields, names: ["Minimum", "Average", "Maximum"], padding: 4 },
+export const speedGroup: Group = { title: "Speed targets", unit: "km/h", fields: speedFields, names: ["Minimum", "Average", "Maximum"], padding: 4 };
+const [altitude, temperature, headwind, curvature]: Group[] = [
   { title: "Altitude", unit: "m", fields: ["elevation_m"], padding: 10 },
   { title: "Temperature", unit: "°C", fields: ["temperature_k"], padding: 2 },
   { title: "Headwind", unit: "km/h", fields: ["headwind_mps"], padding: 5 },
   { title: "Curvature", unit: "1/km", fields: ["curvature_per_m"], padding: 2 },
 ];
+export const roadGroups = [speedGroup, altitude, curvature];
+export const weatherGroups = [temperature, headwind];
 /** Above this many point handles in view they overlap, so a chart hides them until you zoom in. */
 export const HANDLE_LIMIT = 200;
 /** One group per speed target, so editing or dragging a marker changes only its own line. */
-const speedFieldGroup = (index: number): Group => ({ ...groups[0], fields: [speedFields[index]], names: [groups[0].names![index]] });
+const speedFieldGroup = (index: number): Group => ({ ...speedGroup, fields: [speedFields[index]], names: [speedGroup.names![index]] });
 export const speedFieldGroups: Record<SpeedField, Group> = {
   min_speed_mps: speedFieldGroup(0), reference_speed_mps: speedFieldGroup(1), max_speed_mps: speedFieldGroup(2),
 };

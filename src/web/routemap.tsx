@@ -7,6 +7,8 @@ import type { RouteEvent, Track, Wave } from "./model";
 import { addsToSelection, DRAG_PX } from "./route/pointer";
 import type { Anchor } from "./route/pointer";
 import { waveColor, waveMembers } from "./route/waves";
+import { paintColors } from "./trip/paint";
+import type { Paint } from "./trip/paint";
 
 export type Spot = { lat: number; lng: number };
 export type MapView = Spot & { zoom: number };
@@ -18,7 +20,7 @@ export type PointRef = "start" | "end" | number;
  * Events picked on the map: a click on one, a box around several, or none for a click elsewhere.
  * `add` keeps the others selected. `clicked` is set for a click on an event: beside the map, level with it.
  */
-export type MapSelect = (events: RouteEvent[], add: boolean, clicked?: Anchor) => void;
+type MapSelect = (events: RouteEvent[], add: boolean, clicked?: Anchor) => void;
 const emptyTrack: Track = [];
 
 /** Drag with the left button to draw a box, or with the right one to move the map. Touch still moves it. Returns the cleanup. */
@@ -65,7 +67,8 @@ function boxSelect(view: L.Map, selecting: () => boolean, done: (box: L.Bounds, 
   return () => mounted.abort();
 }
 
-export function valueOnTrack(track: Track, distance: number): Spot {
+/** The first track point at or past a distance. */
+function indexAt(track: Track, distance: number) {
   let low = 0;
   let high = track.length - 1;
   while (low < high) {
@@ -73,9 +76,14 @@ export function valueOnTrack(track: Track, distance: number): Spot {
     if (track[middle][0] < distance) low = middle + 1;
     else high = middle;
   }
-  const [to, lat, lng] = track[low];
-  if (low === 0) return { lat, lng };
-  const [from, startLat, startLng] = track[low - 1];
+  return low;
+}
+
+export function valueOnTrack(track: Track, distance: number): Spot {
+  const index = indexAt(track, distance);
+  const [to, lat, lng] = track[index];
+  if (index === 0) return { lat, lng };
+  const [from, startLat, startLng] = track[index - 1];
   const share = Math.min(1, (distance - from) / (to - from));
   const deltaLng = ((lng - startLng + 540) % 360) - 180;
   return { lat: startLat + (lat - startLat) * share, lng: startLng + deltaLng * share };
@@ -85,9 +93,27 @@ export function valueOnTrack(track: Track, distance: number): Spot {
 function stretch(track: Track, start: number, end: number): L.LatLngTuple[] {
   const first = valueOnTrack(track, start);
   const last = valueOnTrack(track, end);
-  const between = track.filter(([distance]) => distance > start && distance < end);
+  const between = track.slice(indexAt(track, start), indexAt(track, end)).filter(([distance]) => distance > start);
   return [[first.lat, first.lng], ...between.map(([, lat, lng]): L.LatLngTuple => [lat, lng]), [last.lat, last.lng]];
 }
+
+/** The place on a track closest to a spot. */
+function nearestOnTrack(track: Track, { lat, lng }: Spot) {
+  const shrink = Math.cos(lat * Math.PI / 180);
+  let distance = 0, closest = Infinity;
+  for (let i = 1; i < track.length; i++) {
+    const [from, fromLat, fromLng] = track[i - 1];
+    const [to, toLat, toLng] = track[i];
+    const x = (toLng - fromLng) * shrink, y = toLat - fromLat;
+    const dx = (lng - fromLng) * shrink, dy = lat - fromLat;
+    const share = Math.min(1, Math.max(0, (dx * x + dy * y) / (x * x + y * y || 1)));
+    const off = (dx - share * x) ** 2 + (dy - share * y) ** 2;
+    if (off < closest) { closest = off; distance = from + share * (to - from); }
+  }
+  return distance;
+}
+/** How close to the line, in pixels, the pointer must be to follow it. */
+const FOLLOW_PX = 40;
 
 const octagon = "M7.6 2h8.8L22 7.6v8.8L16.4 22H7.6L2 16.4V7.6z";
 /** Name and road sign of each route event, shared by the map and the charts. */
@@ -139,16 +165,15 @@ export function PointBadge({ kind, number }: { kind: PointKind; number?: number 
   return <span className="route-point-label" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pointBadge(kind, number, false) }} />;
 }
 
-/** A route map with a dot at the hovered position; `distanceAt` turns that position into metres. */
-export function CursorMap({ cursor, distanceAt = position => position, ...map }: {
-  label?: string; track?: Track; cursor: Cursor; distanceAt?: (position: number) => number;
-  distanceRange?: [number, number]; events: RouteEvent[]; waves?: Wave[]; selected?: ReadonlySet<RouteEvent>; select?: MapSelect;
+/** A route map with a dot at the shared position. `toDistance` turns that position into metres. */
+export function CursorMap({ cursor, toDistance, ...map }: Omit<RouteMapProps, "distance"> & {
+  cursor: Cursor; toDistance: (position: number) => number;
 }) {
   const position = useCursorPosition(cursor);
-  return <RouteMap {...map} distance={position === null ? null : distanceAt(position)} />;
+  return <RouteMap {...map} distance={position === null ? null : toDistance(position)} />;
 }
 
-export function RouteMap({ label = "Route map", track = emptyTrack, distance = null, distanceRange, events = [], waves = noWaves, start, end, stops = noSpots, pick, move, highlight = null, center, onDrag, selected, select }: {
+type RouteMapProps = {
   label?: string; track?: Track; distance?: number | null; start?: Spot | null; end?: Spot | null; stops?: StopSpot[];
   distanceRange?: [number, number]; events?: RouteEvent[]; pick?: (click: MapClick) => void; center?: MapView | null; onDrag?: () => void;
   /** Makes the start, destination and stops draggable, and reports where one was dropped. */
@@ -160,7 +185,15 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
   selected?: ReadonlySet<RouteEvent>;
   /** Makes the events selectable, by click and by box. */
   select?: MapSelect;
-}) {
+  /** Colours the route line. Without it the line is blue. */
+  paint?: Paint;
+  /** Dragging with the left button selects the events in a box, in place of moving the map. */
+  boxes?: boolean;
+  /** Reports the place on the route next to the pointer. */
+  hover?: (distance: number) => void;
+};
+
+export function RouteMap({ label = "Route map", track = emptyTrack, distance = null, distanceRange, events = [], waves = noWaves, start, end, stops = noSpots, pick, move, highlight = null, center, onDrag, selected, select, paint, boxes = false, hover }: RouteMapProps) {
   const holder = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const route = useRef<L.LayerGroup | null>(null);
@@ -178,6 +211,14 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
   const draggable = !!move;
   const onDragStart = useRef(onDrag);
   onDragStart.current = onDrag;
+  const boxing = useRef(boxes);
+  boxing.current = boxes;
+  const onHover = useRef<(event: L.LeafletMouseEvent) => void>(null);
+  onHover.current = event => {
+    if (!hover || !track.length || event.originalEvent.buttons) return;
+    const nearest = nearestOnTrack(track, event.latlng);
+    if (map.current!.latLngToContainerPoint(valueOnTrack(track, nearest)).distanceTo(event.containerPoint) <= FOLLOW_PX) hover(nearest);
+  };
 
   useEffect(() => {
     if (!holder.current) return;
@@ -186,6 +227,9 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     }).addTo(view);
+    // The route stays under the lines of synced lights, and the section in view under the route.
+    view.createPane("section").style.zIndex = "380";
+    view.createPane("route").style.zIndex = "390";
     route.current = L.layerGroup().addTo(view);
     picks.current = L.layerGroup().addTo(view);
     eventMarkers.current = L.layerGroup().addTo(view);
@@ -194,7 +238,8 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
       onPick.current?.({ lat: spot.lat, lng: spot.lng, x: event.containerPoint.x, y: event.containerPoint.y });
       onSelect.current?.([], addsToSelection(event.originalEvent));
     });
-    const stopSelecting = boxSelect(view, () => !!onSelect.current, (box, add) => {
+    view.on("mousemove", event => onHover.current?.(event));
+    const stopSelecting = boxSelect(view, () => boxing.current, (box, add) => {
       const inside = [...eventPins.current].filter(([, pin]) => box.contains(view.latLngToContainerPoint(pin.getLatLng())));
       onSelect.current!(inside.map(([event]) => event), add);
     });
@@ -209,26 +254,32 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
   }, [center]);
 
   useEffect(() => {
-    route.current?.clearLayers();
-    if (!map.current || !route.current || !track.length) return;
-    const coordinates: L.LatLngTuple[] = track.map(([, lat, lon]) => [lat, lon]);
-    L.polyline(coordinates, { color: "#1764c3", weight: 5, interactive: false }).addTo(route.current);
-    const frame = requestAnimationFrame(() => {
-      map.current?.invalidateSize();
-      map.current?.fitBounds(L.latLngBounds(coordinates), { padding: [20, 20], maxZoom: 17 });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [track]);
+    const group = route.current;
+    if (!group || !track.length) return;
+    const line = (path: L.LatLngTuple[] | L.LatLngTuple[][], color: string, weight: number) =>
+      L.polyline(path, { color, weight, pane: "route", interactive: false }).addTo(group);
+    const whole = track.map(([, lat, lng]): L.LatLngTuple => [lat, lng]);
+    if (paint) {
+      line(whole, "#0b1217", 9);
+      line(whole, "#8495a0", 5);
+      paintColors.forEach((color, index) => line(paint.stretches.filter(part => part[2] === index).map(([start, end]) => stretch(track, start, end)), color, 5));
+    } else line(whole, "#1764c3", 5);
+    return () => { group.clearLayers(); };
+  }, [track, paint]);
 
+  // Fit the map to the part of the route in view.
+  const [from, to] = distanceRange ?? [0, track.at(-1)?.[0] ?? 0];
   useEffect(() => {
-    if (!map.current || !track.length || !distanceRange) return;
-    const coordinates = stretch(track, ...distanceRange);
+    if (!map.current || !track.length) return;
+    const shown = stretch(track, from, to);
     const frame = requestAnimationFrame(() => {
       map.current?.invalidateSize();
-      map.current?.fitBounds(L.latLngBounds(coordinates), { padding: [20, 20], maxZoom: 17 });
+      map.current?.fitBounds(L.latLngBounds(shown), { padding: [24, 24], maxZoom: 17 });
     });
-    return () => cancelAnimationFrame(frame);
-  }, [track, distanceRange?.[0], distanceRange?.[1]]);
+    const whole = to - from > .999 * track.at(-1)![0];
+    const halo = whole ? undefined : L.polyline(shown, { color: "white", weight: 17, opacity: .85, pane: "section", interactive: false }).addTo(map.current);
+    return () => { cancelAnimationFrame(frame); halo?.remove(); };
+  }, [track, from, to]);
 
   useEffect(() => {
     const group = picks.current;
@@ -291,14 +342,15 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
     }
     for (const event of events) {
       const spot = valueOnTrack(track, event.distance_m);
-      const color = event.wave ? waveColor(waves, event.wave) : "";
-      const follows = event.wave && !heads.has(event);
+      const wave = waves.find(({ name }) => name === event.wave);
+      const color = wave && waveColor(waves, wave.name);
+      const follows = wave && !heads.has(event);
       const size = follows ? 12 : 26;
       const pin = L.marker([spot.lat, spot.lng], {
         icon: L.divIcon({
           className: follows ? "route-event-pin wave-dot" : "route-event-pin", iconSize: [size, size], iconAnchor: [size / 2, size / 2],
           html: follows ? `<i style="--wave-color:${color}"></i>`
-            : eventSign(event.kind) + (event.wave ? `<span class="wave-badge" style="--wave-color:${color}">${event.wave}</span>` : ""),
+            : eventSign(event.kind) + (wave ? `<span class="wave-badge" style="--wave-color:${color}">${wave.name}</span>` : ""),
         }),
       }).addTo(group).bindTooltip(() => {
         const tooltip = document.createElement("span");
@@ -332,5 +384,6 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
     marker.current.setLatLng(position).addTo(map.current).bringToFront();
   }, [distance, track]);
 
-  return <div className={`map-holder${select ? " selectable" : ""}`} role="region" aria-label={label} ref={holder} />;
+  // Leaflet adds its own classes to this element, so its className must never change.
+  return <div className="map-holder" data-boxes={boxes || undefined} role="region" aria-label={label} ref={holder} />;
 }

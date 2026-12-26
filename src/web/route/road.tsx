@@ -73,41 +73,50 @@ export function RoadConditionChart({ route, cursor, zoom, change }: {
     change(next);
   };
 
-  function down(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || !event.isPrimary) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const marker = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-distance]");
-    marker?.focus({ preventScroll: true });
-    const original = marker ? Number(marker.dataset.distance) : null;
-    const point = points.find(item => item.distance_m === original);
+  /** The distance and condition a chart shows under the pointer. */
+  function placeAt({ clientX, clientY }: { clientX: number; clientY: number }, box: DOMRect) {
     const [start, end] = zoom.view;
+    const distance = bounds(rounded(start + (end - start) * bounds((clientX - box.left) / box.width, 0, 1)), 0, route.length_m);
+    const y = bounds((clientY - box.top) / box.height, 0, 1);
+    const condition: RoadCondition = snap("road_condition", roadRange[1] - y * (roadRange[1] - roadRange[0])) >= 1 ? "wet" : "dry";
+    return { distance, condition };
+  }
+
+  function add(event: PointerEvent<HTMLDivElement>) {
+    setIssue("");
+    setForm({ ...placeAt(event, event.currentTarget.getBoundingClientRect()), age: null, original: null, anchor: { x: event.clientX, y: event.clientY } });
+  }
+
+  /** A press on a point: a click opens it, a drag moves it. Anywhere else the chart decides. */
+  function down(event: PointerEvent<HTMLDivElement>) {
+    const marker = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-distance]");
+    const point = marker && points.find(item => item.distance_m === Number(marker.dataset.distance));
+    if (!point) return false;
+    if (event.button !== 0 || !event.isPrimary) return;
+    marker.focus({ preventScroll: true });
+    const original = point.distance_m;
+    const box = event.currentTarget.getBoundingClientRect();
     const x0 = event.clientX, y0 = event.clientY;
     const target = (current: globalThis.PointerEvent): RoadPoint => {
-      const distance = Math.abs(current.clientX - x0) >= DRAG_PX || !point
-        ? bounds(rounded(start + (end - start) * bounds((current.clientX - box.left) / box.width, 0, 1)), 0, route.length_m)
-        : point.distance_m;
-      const y = bounds((current.clientY - box.top) / box.height, 0, 1);
-      const shown = snap("road_condition", roadRange[1] - y * (roadRange[1] - roadRange[0]));
-      const condition: RoadCondition = !point || Math.abs(current.clientY - y0) >= DRAG_PX ? (bounds(shown, 0, 1) === 1 ? "wet" : "dry") : point.road_condition!;
-      return { distance, condition, age: condition === "wet" ? point?.rain_age_hours ?? null : null };
+      const place = placeAt(current, box);
+      const distance = Math.abs(current.clientX - x0) >= DRAG_PX ? place.distance : original;
+      const condition = Math.abs(current.clientY - y0) >= DRAG_PX ? place.condition : point.road_condition!;
+      return { distance, condition, age: condition === "wet" ? point.rain_age_hours ?? null : null };
     };
     const moved = (current: globalThis.PointerEvent) => Math.hypot(current.clientX - x0, current.clientY - y0) >= DRAG_PX;
     const move = (current: globalThis.PointerEvent) => {
-      if (original !== null && moved(current)) setDrag({ original, to: target(current) });
+      if (moved(current)) setDrag({ original, to: target(current) });
     };
     const up = (current: globalThis.PointerEvent) => {
       setDrag(null);
       const anchor = { x: current.clientX, y: current.clientY };
-      if (original !== null && point && moved(current)) {
+      if (moved(current)) {
         const to = target(current);
         if (original === 0) to.distance = 0;
         apply(original, to);
-      } else if (point) {
-        setIssue("");
-        setForm({ distance: point.distance_m, condition: point.road_condition!, age: point.rain_age_hours ?? null, original, anchor });
       } else {
         setIssue("");
-        setForm({ ...target(current), original: null, anchor });
+        setForm({ distance: original, condition: point.road_condition!, age: point.rain_age_hours ?? null, original, anchor });
       }
     };
     followPointer(event, { move, up, cancel: () => setDrag(null) });
@@ -116,18 +125,18 @@ export function RoadConditionChart({ route, cursor, zoom, change }: {
   const shownRoute = drag ? editedRoadPoint(route, drag.original, drag.to) : route;
   const series: Series[] = [{ key: "road", label: "Road", color: chartColors[1], step: true, values: roadConditionValues(shownRoute) }];
   const overrideControls = <div className="road-override">
-    <label>Override:<select value={override ?? "off"} onChange={event => setOverride(event.target.value)}>
+    <label>Override<select value={override ?? "off"} onChange={event => setOverride(event.target.value)}>
       <option value="off">Off</option><option value="dry">Dry</option><option value="wet">Wet</option>
     </select></label>
     <Info label="Override" help="One road condition for the whole route, in place of the points on the chart. Off uses the points. Wet can add a rain age." />
-    <RainAgeInput label="Rain age (h)" value={route.rain_age_override_hours ?? null} disabled={override !== "wet"}
-      change={value => change({ ...route, rain_age_override_hours: value })} />
+    {override === "wet" && <RainAgeInput label="Rain age (h)" value={route.rain_age_override_hours ?? null}
+      change={value => change({ ...route, rain_age_override_hours: value })} />}
   </div>;
-  return <div className="road-condition-editor">
+  return <>
     <Chart title="Road condition" unit="" series={series} range={roadRange} ticks={[0, 1]} tickLabel={roadLabel} length={route.length_m}
       help={roadHelp} disabled={!!override} actions={overrideControls}
       cursor={cursor} zoom={zoom}
-      pointerDown={editable ? down : undefined}>
+      pointerDown={editable ? down : undefined} click={editable ? add : undefined}>
       {editable && points.map(point => {
         const dragged = drag?.original === point.distance_m ? drag.to : null;
         const distance = dragged ? dragged.distance : point.distance_m;
@@ -166,11 +175,11 @@ export function RoadConditionChart({ route, cursor, zoom, change }: {
         <button className="primary" type="submit">Apply point</button>
       </div>
     </form>}
-  </div>;
+  </>;
 }
 
 function RainAgeInput({ label, value, disabled, change }: {
-  label: string; value: number | null; disabled: boolean; change: (value: number | null) => void;
+  label: string; value: number | null; disabled?: boolean; change: (value: number | null) => void;
 }) {
   return <Numeric label={label} value={value} min={0} max={168} dismiss disabled={disabled} change={change}
     help="Hours since the rain stopped. Blank or 0 means the road is fully wet. Grip comes back in a straight line over the drying time in Simulation → Road & weather." />;
