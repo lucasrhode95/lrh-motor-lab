@@ -84,8 +84,12 @@ Four tabs share one zoom: **Speed**, **Terrain**, **Events** and **Weather**.
   overlap.
 - **Speed targets** are minimum, average and maximum. Each holds until its next
   point. Leave one out and it costs nothing.
-- **Traffic lights** can have their own cycle, or follow a wave: Ctrl+click several
-  and press **Sync lights**.
+- **Select lights and signs** by clicking them on the map or by dragging across them, on
+  the map or on their chart. Hold Ctrl or Shift to add to the selection. It holds
+  lights or signs, never both: a square over both takes the lights, or the signs when
+  you add to selected signs. Drag the map with the right button to move it.
+- **Traffic lights** can have their own cycle, or follow a wave: select several and
+  press **Sync lights**.
 - **Switches** turn speed targets or events off for a run without deleting them.
 
 ## Comparing plans fairly
