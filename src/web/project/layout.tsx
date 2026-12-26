@@ -1,4 +1,4 @@
-import { CarFront, ChartLine, ChevronDown, Gauge, Route as RouteIcon, SlidersHorizontal } from "lucide-react";
+import { CarFront, ChevronDown, Gauge, Route as RouteIcon, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import type { MouseEvent } from "react";
 import { SearchPicker } from "../inputs";
@@ -6,9 +6,9 @@ import { api, projectPath } from "../model";
 import type { Project } from "../model";
 import type { Navigate } from "./navigation";
 
-const tabs = ["Results", "Route", "Vehicle", "Simulation"] as const;
+const tabs = ["Trip", "Vehicle", "Simulation"] as const;
 export type Tab = typeof tabs[number];
-const tabIcons = { Results: ChartLine, Route: RouteIcon, Vehicle: CarFront, Simulation: SlidersHorizontal } as const;
+const tabIcons = { Trip: RouteIcon, Vehicle: CarFront, Simulation: SlidersHorizontal } as const;
 
 /** The project name as a menu that searches and opens other projects. */
 function ProjectSwitcher({ project, navigate }: { project: Project; navigate: Navigate }) {
@@ -38,8 +38,10 @@ function ProjectSwitcher({ project, navigate }: { project: Project; navigate: Na
   </SearchPicker>;
 }
 
-export function Layout({ children, navigate, tab, setTab, action, project }: {
+export function Layout({ children, navigate, tab, setTab, names, action, project }: {
   children: React.ReactNode; navigate: Navigate; tab?: Tab; setTab?: (tab: Tab) => void; action?: React.ReactNode;
+  /** What the tabs show in place of their own name, such as the chosen vehicle. */
+  names?: Partial<Record<Tab, string>>;
   /** Inside a project, its name replaces the Motor Lab title and switches projects. */
   project?: Project;
 }) {
@@ -55,8 +57,8 @@ export function Layout({ children, navigate, tab, setTab, action, project }: {
       {tab && <nav aria-label="Project workspace" className="tabs">
         {tabs.map(next => {
           const Icon = tabIcons[next];
-          return <button key={next} className={next === "Results" ? "results-tab" : undefined} aria-current={tab === next ? "page" : undefined}
-            onClick={() => setTab?.(next)}><Icon aria-hidden="true" />{next}</button>;
+          return <button key={next} title={names?.[next] && `${next}: ${names[next]}`} aria-current={tab === next ? "page" : undefined}
+            onClick={() => setTab?.(next)}><Icon aria-hidden="true" /><span>{names?.[next] ?? next}</span></button>;
         })}
       </nav>}
       {action && <div className="header-action">{action}</div>}

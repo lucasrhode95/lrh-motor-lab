@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Check, Field, IconButton, Numeric } from "./inputs";
 import { objectiveLabel } from "./model";
-import type { Objective, Settings } from "./model";
+import type { Objective, Route, Settings } from "./model";
 
 export const simulationGroups = {
   Trip: ["objective", "fuel_weight", "start_speed_mps", "finish", "payload_kg", "initial_fuel_l", "cold_start_m"],
@@ -16,6 +16,13 @@ export const simulationGroups = {
 export function customized(settings: Settings, defaults: Settings, keys: readonly (keyof Settings)[]) {
   return keys.some(key => settings[key] !== undefined && settings[key] !== defaults[key]);
 }
+
+/** The settings in a few words: the goal, the road and the engine. */
+export const setupSummary = (settings: Settings, route: Route) => [
+  objectiveLabel[settings.objective],
+  route.road_condition_override ?? (route.points.some(point => point.road_condition === "wet" && (point.rain_age_hours ?? 0) < settings.drying_time_hours) ? "wet stretches" : "dry"),
+  `${settings.cold_start_m === null ? "warm" : "cold"} engine`,
+].join(" · ");
 
 type Section = keyof typeof simulationGroups;
 type NumericKey = { [K in keyof Settings]: Settings[K] extends number | null ? K : never }[keyof Settings];
@@ -95,7 +102,7 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
         </div>
       </>}
       {section === "Road & weather" && <div className="form-grid">
-        {numeric("wet_grip_multiplier", "Wet grip (% of dry)", 20, 100, { scale: 100, help: "Tire grip on a road that is still wet, as a share of dry grip. It lowers the braking and cornering limits. Set where the road is wet in Route → Weather." })}
+        {numeric("wet_grip_multiplier", "Wet grip (% of dry)", 20, 100, { scale: 100, help: "Tire grip on a road that is still wet, as a share of dry grip. It lowers the braking and cornering limits. Set where the road is wet in Trip → Weather." })}
         {numeric("drying_time_hours", "Drying time (hours)", 0.1, 48, { help: "Hours after the rain stops until the road is dry again. Grip climbs in a straight line from the wet grip to full dry grip over this time." })}
       </div>}
       {section === "Traffic signals" && <div className="form-grid">
@@ -116,7 +123,7 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
           {numeric("speed_step_mps", "Speed step (km/h)", 0.36, 18, { scale: 3.6, help: "Gap between the speeds the solver tries at each interval boundary. 1.8 km/h tries 0, 1.8, 3.6 km/h and so on. The solver then tries steps of 0.23 km/h near the best plan (0.45 km/h with traffic lights), so this mostly decides how widely it looks at first. Smaller is slower to solve." })}
           {numeric("signal_bucket_s", "Signal time bucket (s)", 0.25, 5, { help: "Time step of the traffic-light clock. The solver tracks how much of the current green, amber or red is left in steps of this size. Smaller is more precise and slower to solve." })}
           {numeric("signal_state_limit", "Maximum joint signal states", 16, 8192, { step: 1, help: "Cap on the light combinations the solver tracks when several lights are in sight at once: each light's colour and time left, combined. Past the cap, farther lights use the simpler green-or-red model. Higher handles busy streets better and solves slower." })}
-          {numeric("signal_draws", "Default sampled trips", 100, 5000, { step: 1, help: "After solving, the plan is replayed on this many simulated trips, each with random light timings. They give the fuel and time spread (P10–P90) and the sample trips in Results. More trips give a steadier spread and take longer." })}
+          {numeric("signal_draws", "Default sampled trips", 100, 5000, { step: 1, help: "After solving, the plan is replayed on this many simulated trips, each with random light timings. They give the fuel and time spread (P10–P90) and the sample trips. More trips give a steadier spread and take longer." })}
         </div>
       </>}
     </section>
