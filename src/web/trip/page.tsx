@@ -33,7 +33,7 @@ export type Shown = { run: Run; result: Result; stale: boolean };
 
 const viewHelp = "Drag across a graph to zoom into a section: the numbers and the map follow. Ctrl + scroll or pinch zooms, Shift + scroll moves along.";
 const roadHelp = "Click to add or edit a point. Drag a point to move it, with Shift in one direction only. The arrow keys nudge a selected point. ";
-const lightsHelp = "Click to add or edit a light or sign. Drag one to move it. Drag across them, here or on the map, to select several. Ctrl or Shift adds to the selection. Move the map with the right button. Ctrl + scroll or pinch zooms the graphs.";
+const lightsHelp = "Click to add or edit a light or sign. Drag one to move it. Drag across them to select several, or across the map with Ctrl or Shift. Ctrl or Shift adds to the selection. Ctrl + scroll or pinch zooms the graphs.";
 
 /** One trip: its map, and the numbers and graphs of the chosen subject. */
 export function TripPage({ project, run, runError, shown, draft, opened, defaults, subject, show, change, openMap }: {
@@ -126,7 +126,12 @@ export function TripPage({ project, run, runError, shown, draft, opened, default
     if (!picked.length) { if (!add) selection.clear(); return; }
     open("Lights");
     showTime(false);
-    if (!clicked) { selection.choose(picked, add); return; }
+    if (!clicked) {
+      // Outside Lights a wave shows only its first light, so a box around that one takes the whole wave.
+      const inBox = (event: RouteEvent) => picked.includes(event) || subject !== "Lights" && !!event.wave && picked.some(({ wave }) => wave === event.wave);
+      selection.choose(route.events.filter(inBox), add);
+      return;
+    }
     const [item] = picked;
     if (!timed && !visibleIn(item.distance_m, zoom.view)) zoom.pan(item.distance_m - (zoom.view[0] + zoom.view[1]) / 2);
     if (add) selection.toggle(item);
@@ -153,7 +158,7 @@ export function TripPage({ project, run, runError, shown, draft, opened, default
       {route.track?.length ? <>
         <CursorMap track={route.track} start={start} end={end} cursor={cursor} toDistance={toDistance} events={events} waves={subject === "Lights" ? route.waves : undefined}
           distanceRange={range} paint={paint} hover={distance => cursor.set(fromDistance(distance))}
-          selected={selection.selected} select={selectOnMap} boxes={!!editing} />
+          selected={selection.selected} select={selectOnMap} />
         <div className="map-corner">
           {paint && <PaintKey paint={paint} />}
           {zoom.zoomed && <Locator track={route.track} view={range} />}
