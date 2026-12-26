@@ -325,6 +325,8 @@ Every plan gets a score. Lower is better. The score adds:
 - **Hard braking and hard cornering,** from a point set by the slider from **Gentle** to
   **Sporty**.
 - **High revs, lugging and each gear change.**
+- **Losing speed without a reason,** unless **Avoid pulse and glide** is off. See
+  [coasting on purpose](#coasting-on-purpose).
 
 There is one model behind both sliders. They only change what counts:
 
@@ -363,7 +365,8 @@ finish at the starting speed. Otherwise a plan can win by arriving slower.
 - Speed: 22 below the band, 55 above, 5 away from the average, times the squared
   difference over time.
 - Braking, cornering, revs and lugging: 20 times the squared excess over time.
-- Gear change: 0.25 s. Clutch cycle: 0.1 mL of fuel.
+- Gear change, or closing the clutch after a glide: 0.25 s.
+- Losing speed without a reason: 2 s for every 1 m/s (3.6 km/h).
 - Lateness: `5 × (lateness / target)²`.
 - High revs start at 85% of the redline. Lugging fades out at 25% (carburettor)
   or 12.5% (injection) of the way from idle to peak-power RPM.
@@ -434,11 +437,23 @@ stretch hurried by the same share.
 
 ## Coasting on purpose
 
-Economy plans often accelerate briskly, then coast, then repeat. This is called
-pulse and glide. It works because the engine is wasteful at light throttle: a few
-strong pulls and free rolling burn less than a steady light throttle.
+The cheapest way to drive is often to accelerate briskly, coast, and repeat. This is
+called pulse and glide. It works because the engine is wasteful at light throttle: a
+few strong pulls and free rolling burn less than a steady light throttle.
 
-On a flat 3 km road, holding the average speed:
+Nobody drives like that in traffic, so **Avoid pulse and glide** is on by default. The
+plan then pays for losing speed without a reason. Useful coasting stays free:
+
+- **Before a stop or the finish:** the last 300 m.
+- **Before a light:** from where the driver sees it.
+- **Before a curve or a slower stretch:** the last 300 m, down to the speed it asks for.
+- **Downhill:** rolling without losing speed is always free.
+
+It works the same for manual and automatic gearboxes. On a 10.8 km motorcycle trip
+through Curitiba it costs 2.5% more fuel and no time. The five pulses on the highway
+become one, which slows down for a lower limit.
+
+With the switch off, on a flat 3 km road, holding the average speed:
 
 | Vehicle | Average speed | Steady | Best plan | Gain | Speeds used |
 | --- | ---: | ---: | ---: | ---: | --- |
