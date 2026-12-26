@@ -97,7 +97,7 @@ export function TripPage({ project, run, runError, shown, draft, opened, default
   useEffect(() => { selection.clear(); setIssue(""); }, [opened]);
 
   /** Switch the axis and keep the same part of the trip in view. */
-  function useTime(toTime: boolean) {
+  function showTime(toTime: boolean) {
     if (!trip || toTime === timed) return;
     const move = (position: number) => convert(toTime ? trip.telemetry : trip.rpm_trace, position, toTime);
     if (zoom.zoomed) zoom.set(zoom.view.map(move) as View, toTime ? trip.summary.travel_time_s : route.length_m);
@@ -109,7 +109,7 @@ export function TripPage({ project, run, runError, shown, draft, opened, default
   function open(next: SubjectName) {
     if (next === subject) return;
     selection.clear(); setIssue("");
-    if (subjects[next].groups) useTime(false);
+    if (subjects[next].groups) showTime(false);
     show(next);
   }
 
@@ -125,7 +125,7 @@ export function TripPage({ project, run, runError, shown, draft, opened, default
   function selectOnMap(picked: RouteEvent[], add: boolean, clicked?: Anchor) {
     if (!picked.length) { if (!add) selection.clear(); return; }
     open("Lights");
-    useTime(false);
+    showTime(false);
     if (!clicked) { selection.choose(picked, add); return; }
     const [item] = picked;
     if (!timed && !visibleIn(item.distance_m, zoom.view)) zoom.pan(item.distance_m - (zoom.view[0] + zoom.view[1]) / 2);
@@ -175,8 +175,8 @@ export function TripPage({ project, run, runError, shown, draft, opened, default
           </h2> : <h2>{heading}{scenario !== "sampled" && trip && ` · ${scenarioLabels[scenario]}`}</h2>}
           <Info label="the graphs" help={editing === "sign" ? lightsHelp : editing ? roadHelp + viewHelp : viewHelp} />
           {trip && !groups && <div className="axis-switch" role="group" aria-label="Horizontal axis">
-            <button type="button" aria-pressed={!timed} onClick={() => useTime(false)}>Distance</button>
-            <button type="button" aria-pressed={timed} onClick={() => useTime(true)}>Time</button>
+            <button type="button" aria-pressed={!timed} onClick={() => showTime(false)}>Distance</button>
+            <button type="button" aria-pressed={timed} onClick={() => showTime(true)}>Time</button>
           </div>}
           {editing && <button ref={addButton} type="button" disabled={!canAdd} onClick={event => {
             const box = event.currentTarget.getBoundingClientRect();
