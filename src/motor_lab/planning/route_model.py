@@ -43,6 +43,8 @@ LAUNCH_GRID_SPEED = 4.0  # m/s. Below this the speed grid always stays fine.
 MAX_TRANSITIONS = 8_000_000
 # Stations whose glides are computed between two reports of progress.
 GLIDE_BATCH = 128
+# How far ahead a stop, a curve or a slower target is a reason to slow down.
+SLOWDOWN_VIEW_M = 300.0
 
 
 class RouteModel(ABC):
@@ -389,6 +391,40 @@ class RouteModel(ABC):
             launch_max_accel=inf if launch_accel is None else launch_accel,
         )
 
+    def _slow_to(self, grip: np.ndarray) -> np.ndarray:
+        """The speed the road just ahead asks for. Slowing down further costs.
+
+        It is 0 before a stop or a light in sight, the slowest pace ahead before a
+        curve or a slower target, and infinite on open road.
+        """
+        settings, starts = self.settings, np.array(self.stations[:-1])
+        if not settings.avoid_pulse_and_glide:
+            return np.zeros(len(starts))
+        paces = np.full(len(starts), self.powered_limit)
+        for i, cut in enumerate(self.intervals):
+            if cut.band:
+                _, average, highest = cut.band
+                paces[i] = min(paces[i], highest if average is None else average)
+            if cut.curvature_per_m:
+                push = self.score.corner_threshold * grip[i] / self.mass
+                paces[i] = min(paces[i], sqrt(push / cut.curvature_per_m))
+        lasts = np.searchsorted(starts, starts + SLOWDOWN_VIEW_M)
+        slowest = np.array([paces[i:last].min() for i, last in enumerate(lasts)])
+        speeds = np.where(slowest > 0.98 * paces, inf, slowest)
+        places = [
+            (
+                event.distance_m,
+                SLOWDOWN_VIEW_M if event.always_stops else settings.event_visibility_m,
+            )
+            for event in self.route.events
+            if event.may_stop
+        ]
+        if settings.finish == "stop":
+            places.append((self.route.length, SLOWDOWN_VIEW_M))
+        for place, view in places:
+            speeds[(starts >= place - view) & (starts < place)] = 0.0
+        return speeds
+
     def _interval_arrays(self) -> Road:
         """The intervals again, one array per property."""
         chassis, cuts = self.vehicle.chassis, self.intervals
@@ -419,6 +455,7 @@ class RouteModel(ABC):
             wait_kg=np.array([c.wait.fuel_kg if c.wait else 0.0 for c in cuts]),
             ends=np.array([cut.ends_route or cut.stops for cut in cuts]),
             stops=np.array([cut.stops for cut in cuts]),
+            slow_to=self._slow_to(grip),
             banded=np.array([cut.band is not None for cut in cuts]),
             lower=lower,
             target=target,

@@ -8,7 +8,9 @@ from ..physics.torque_curve import TorqueCurve, rated_rpm
 from ..settings import Settings
 from ..vehicles import Vehicle
 
-SHIFT_COST_S = 0.25
+SHIFT_COST_S = 0.25  # a gear change, or closing the clutch after a glide
+# Losing 1 m/s where nothing ahead asks for it, when the plan must hold its speed.
+SLOWING_COST_S = 2.0
 # Share of the brakes and of the grip in curves that a gentle and a sporty driver use.
 BRAKE_THRESHOLDS = 0.25, 0.50
 BRAKE_PENALTY_WEIGHT = 20.0
@@ -30,7 +32,7 @@ class Score(NamedTuple):
     brake_threshold: float
     corner_threshold: float
     shift_cost: float
-    clutch_cost: float
+    slowing_cost_s: float
     # Engine speeds between which the penalties for revving and lugging grow.
     rev_start: float
     redline: float
@@ -60,8 +62,6 @@ def score_for(
     if fraction is None:
         fraction = system.lug_ceiling_fraction
     idle = engine.idle_rpm
-    # One clutch cycle after a declutched glide: effort and wear.
-    clutch_fuel = settings.clutch_penalty_ml / 1000 * vehicle.fuel.density_kg_l
     figures = Score(
         time_scale=time_scale,
         fuel_scale=fuel_scale,
@@ -70,7 +70,7 @@ def score_for(
         brake_threshold=brake,
         corner_threshold=corner,
         shift_cost=SHIFT_COST_S / time_scale,
-        clutch_cost=clutch_fuel / fuel_scale,
+        slowing_cost_s=SLOWING_COST_S,
         rev_start=settings.high_rpm_threshold * engine.redline_rpm,
         redline=engine.redline_rpm,
         idle=idle,

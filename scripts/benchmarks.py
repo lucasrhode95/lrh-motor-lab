@@ -65,6 +65,7 @@ def best_ride(vehicle: Vehicle, speed: float, length: float) -> dict[str, Any]:
         settings = Settings(
             fuel_weight=1,
             sportiness=0,
+            avoid_pulse_and_glide=False,
             start_speed_mps=speed,
             finish="start_speed",
             payload_kg=PAYLOAD_KG,
