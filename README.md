@@ -106,11 +106,11 @@ Edit the route in **Lights**, **Road** and **Weather**.
   overlap.
 - **Speed targets** are minimum, average and maximum. Each holds until its next
   point. Leave one out and it costs nothing.
-- **Select lights and signs** by clicking them on the map or by dragging across them, on
-  the map or on their chart. Hold Ctrl or Shift to add to the selection. It holds
-  lights or signs, never both: a square over both takes the lights, or the signs when
-  you add to selected signs. Select several to delete them together. Drag the map with
-  the right button to move it.
+- **Select lights and signs** by clicking them on the map or by dragging across them on
+  their chart. On the map, a plain drag moves it: hold Ctrl or Shift to drag a square
+  over several. Ctrl or Shift also adds to the selection. It holds lights or signs,
+  never both: a square over both takes the lights, or the signs when you add to
+  selected signs. Select several to delete them together.
 - **Traffic lights** can have their own cycle, or follow a wave: select several and
   press **Sync**. The map then shows the first light of the wave, and a line with a dot
   for each light that follows it.

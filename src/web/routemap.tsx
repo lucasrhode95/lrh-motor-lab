@@ -23,12 +23,12 @@ export type PointRef = "start" | "end" | number;
 type MapSelect = (events: RouteEvent[], add: boolean, clicked?: Anchor) => void;
 const emptyTrack: Track = [];
 
-/** Drag with the left button to draw a box, or with the right one to move the map. Touch still moves it. Returns the cleanup. */
-function boxSelect(view: L.Map, selecting: () => boolean, done: (box: L.Bounds, add: boolean) => void) {
+/** Drag with Ctrl or Shift to draw a box. A plain drag still moves the map. Returns the cleanup. */
+function boxSelect(view: L.Map, done: (box: L.Bounds) => void) {
   const holder = view.getContainer();
   const press = (event: MouseEvent) => {
-    if (!selecting() || event.button !== 0 && event.button !== 2 || (event.target as Element).closest(".leaflet-control")) return;
-    // Leaflet would move the map with the left button, and zoom to the box with Shift.
+    if (event.button !== 0 || !addsToSelection(event) || (event.target as Element).closest(".leaflet-control")) return;
+    // Leaflet would move the map with Ctrl, and zoom to the box with Shift.
     event.stopPropagation();
     event.preventDefault();
     holder.focus({ preventScroll: true });
@@ -42,7 +42,6 @@ function boxSelect(view: L.Map, selecting: () => boolean, done: (box: L.Bounds, 
       // The button was released outside the window.
       if (!move.buttons) { end(); return; }
       const to = view.mouseEventToContainerPoint(move);
-      if (event.button === 2) { view.panBy(last.subtract(to), { animate: false }); last = to; return; }
       if (!box && from.distanceTo(to) < DRAG_PX) return;
       box ??= L.DomUtil.create("div", "map-select-box", holder);
       last = to;
@@ -50,7 +49,7 @@ function boxSelect(view: L.Map, selecting: () => boolean, done: (box: L.Bounds, 
       Object.assign(box.style, { left: `${min!.x}px`, top: `${min!.y}px`, width: `${max!.x - min!.x}px`, height: `${max!.y - min!.y}px` });
     }, options);
     window.addEventListener("mouseup", up => {
-      if (up.button !== event.button) return;
+      if (up.button !== 0) return;
       const drawn = box !== null;
       end();
       if (!drawn) return;
@@ -58,12 +57,11 @@ function boxSelect(view: L.Map, selecting: () => boolean, done: (box: L.Bounds, 
       const swallow = (click: MouseEvent) => click.stopPropagation();
       window.addEventListener("click", swallow, { capture: true, once: true });
       setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
-      done(L.bounds([from, last]), addsToSelection(up));
+      done(L.bounds([from, last]));
     }, options);
   };
   const mounted = new AbortController();
   holder.addEventListener("mousedown", press, { capture: true, signal: mounted.signal });
-  holder.addEventListener("contextmenu", event => { if (selecting()) event.preventDefault(); }, { signal: mounted.signal });
   return () => mounted.abort();
 }
 
@@ -183,17 +181,15 @@ type RouteMapProps = {
   /** Synced lights: the first of each wave keeps its sign, and a line runs through dots for the rest. */
   waves?: Wave[];
   selected?: ReadonlySet<RouteEvent>;
-  /** Makes the events selectable, by click and by box. */
+  /** Makes the events selectable, by click and by a box drawn with Ctrl or Shift. */
   select?: MapSelect;
   /** Colours the route line. Without it the line is blue. */
   paint?: Paint;
-  /** Dragging with the left button selects the events in a box, in place of moving the map. */
-  boxes?: boolean;
   /** Reports the place on the route next to the pointer. */
   hover?: (distance: number) => void;
 };
 
-export function RouteMap({ label = "Route map", track = emptyTrack, distance = null, distanceRange, events = [], waves = noWaves, start, end, stops = noSpots, pick, move, highlight = null, center, onDrag, selected, select, paint, boxes = false, hover }: RouteMapProps) {
+export function RouteMap({ label = "Route map", track = emptyTrack, distance = null, distanceRange, events = [], waves = noWaves, start, end, stops = noSpots, pick, move, highlight = null, center, onDrag, selected, select, paint, hover }: RouteMapProps) {
   const holder = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const route = useRef<L.LayerGroup | null>(null);
@@ -211,8 +207,6 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
   const draggable = !!move;
   const onDragStart = useRef(onDrag);
   onDragStart.current = onDrag;
-  const boxing = useRef(boxes);
-  boxing.current = boxes;
   const onHover = useRef<(event: L.LeafletMouseEvent) => void>(null);
   onHover.current = event => {
     if (!hover || !track.length || event.originalEvent.buttons) return;
@@ -239,14 +233,14 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
       onSelect.current?.([], addsToSelection(event.originalEvent));
     });
     view.on("mousemove", event => onHover.current?.(event));
-    const stopSelecting = boxSelect(view, () => boxing.current, (box, add) => {
+    const stopSelecting = onSelect.current && boxSelect(view, box => {
       const inside = [...eventPins.current].filter(([, pin]) => box.contains(view.latLngToContainerPoint(pin.getLatLng())));
-      onSelect.current!(inside.map(([event]) => event), add);
+      onSelect.current!(inside.map(([event]) => event), true);
     });
     view.on("dragstart", () => onDragStart.current?.());
     const size = new ResizeObserver(() => view.invalidateSize());
     size.observe(holder.current);
-    return () => { stopSelecting(); size.disconnect(); marker.current = null; view.remove(); };
+    return () => { stopSelecting?.(); size.disconnect(); marker.current = null; view.remove(); };
   }, []);
 
   useEffect(() => {
@@ -385,5 +379,5 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
   }, [distance, track]);
 
   // Leaflet adds its own classes to this element, so its className must never change.
-  return <div className="map-holder" data-boxes={boxes || undefined} role="region" aria-label={label} ref={holder} />;
+  return <div className="map-holder" role="region" aria-label={label} ref={holder} />;
 }
