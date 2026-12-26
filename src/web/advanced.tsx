@@ -91,10 +91,10 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
           {numeric("payload_kg", "People and cargo (kg)", 0, 600, { help: "Everyone and everything on board besides the vehicle and its fuel, the driver included." })}
           {numeric("initial_fuel_share", "Starting fuel (% of the tank)", 1, 100, { optional: true, scale: 100, help: "How full the tank is at the start. The fuel adds mass, and the plan cannot burn more than this. Blank ignores fuel mass and the fuel limit." })}
         </div>
+        {tankCapacity !== undefined && settings.initial_fuel_share !== null && <small>The trip starts with {number(settings.initial_fuel_share * tankCapacity)} L in the {number(tankCapacity)} L tank.</small>}
         {field("cold_start_m", "Cold engine", <Check label="Cold engine at the start"
           help="Adds the extra fuel a cold engine burns: about 13% when you set off at 20 °C, falling to nothing after 13 km. Colder air adds more. The numbers are averages of petrol cars. Leave it off to compare plans with a warm engine."
           checked={settings.cold_start_m !== null} change={cold => set("cold_start_m", cold ? 0 : null)} />)}
-        {tankCapacity !== undefined && settings.initial_fuel_share !== null && <small>The trip starts with {number(settings.initial_fuel_share * tankCapacity)} L in the {number(tankCapacity)} L tank.</small>}
       </>}
       {section === "Driver" && <>
         <div className="form-grid">
@@ -108,7 +108,7 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
         <div className="form-grid">
           {numeric("below_weight", "Below minimum", 0, 10000, { disabled: !settings.use_speed_targets, help: "How strongly driving slower than the minimum speed target counts against the plan. The cost grows with the square of the shortfall and with the time spent there. 0 ignores the minimum." })}
           {numeric("above_weight", "Above maximum", 0, 10000, { disabled: !settings.use_speed_targets, help: "How strongly driving faster than the maximum speed target counts against the plan. The cost grows with the square of the excess and with the time spent there. 0 ignores the maximum." })}
-          {numeric("reference_weight", "Deviation from average", 0, 10000, { disabled: !settings.use_speed_targets, help: "How strongly straying from the average speed target, beyond the tolerance, counts against the plan. Keep it low so the plan can still pulse and glide around the average. 0 ignores the average." })}
+          {numeric("reference_weight", "Deviation from average", 0, 10000, { disabled: !settings.use_speed_targets, help: "How strongly straying from the average speed target, beyond the tolerance, counts against the plan. Keep it low so the plan can still coast. 0 ignores the average." })}
           {numeric("reference_deadband", "Average speed tolerance (±%)", 0, 100, { scale: 100, disabled: !settings.use_speed_targets,
             help: "Speeds this close to the average speed target cost nothing. At 50 km/h, 10% gives 45–55 km/h. The minimum and maximum still count." })}
         </div>
