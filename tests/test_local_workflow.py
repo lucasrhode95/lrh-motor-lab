@@ -67,7 +67,7 @@ def test_project_run_profile_history_import_and_restart(tmp_path):
         draft["vehicle_id"] = profile_id
         draft["settings"]["objective"] = "economy"
         draft["settings"]["use_speed_targets"] = False
-        draft["settings"]["initial_fuel_l"] = None
+        draft["settings"]["initial_fuel_share"] = None
         draft["route"]["time_goal_s"] = 20
         draft["route"]["track"] = [[0, -23.0, -46.0], [1000, -23.0, -45.99]]
         status = api.post(f"{path}/runs", json=draft)
@@ -159,8 +159,8 @@ def test_interrupted_and_infeasible_runs(tmp_path):
             == "interrupted"
         )
         data = draft.model_dump()
-        data["settings"]["initial_fuel_l"] = 1e-8
-        assert Draft.model_validate(data).settings.initial_fuel_l == 1e-8
+        data["settings"]["initial_fuel_share"] = 1e-9
+        assert Draft.model_validate(data).settings.initial_fuel_share == 1e-9
         response = api.post(api_path, json=data)
         path = f"{api_path}/{response.json()['id']}"
         assert wait_for_result(api, path)["status"]["status"] == "infeasible"

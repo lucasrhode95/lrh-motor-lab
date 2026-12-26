@@ -28,7 +28,7 @@ def matched(bike):
             use_speed_targets=False,
             start_speed_mps=kmh / 3.6,
             finish="start_speed",
-            **{"clutch_penalty_ml": 0, "initial_fuel_l": 4, **extra},
+            **{"clutch_penalty_ml": 0, "initial_fuel_share": 0.5, **extra},
         )
         return solve(route, bike, settings)
 

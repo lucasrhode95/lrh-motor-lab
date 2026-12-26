@@ -23,7 +23,7 @@ from motor_lab.route import Route
 from motor_lab.settings import Settings
 from motor_lab.storage import Store
 
-QUICK = Settings(speed_step_mps=1, signal_draws=200, initial_fuel_l=5)
+QUICK = Settings(speed_step_mps=1, signal_draws=200, initial_fuel_share=0.5)
 
 
 @pytest.fixture(autouse=True)
@@ -216,9 +216,9 @@ def test_an_arrival_target_works_as_on_a_whole_route(bike):
 
 
 def test_a_trip_beyond_the_tank_asks_for_a_fuel_stop(bike):
-    settings = QUICK.model_copy(update={"initial_fuel_l": 0.1})
+    settings = QUICK.model_copy(update={"initial_fuel_share": 0.1 / bike.chassis.tank_l})
     trip = solve_trip(hilly(6000), bike, settings)
-    assert trip["fuel_stop"]["start_l"] == 0.1
+    assert trip["fuel_stop"]["start_l"] == pytest.approx(0.1)
     assert trip["fuel_stop"]["needed_l"] > 0.1
 
 

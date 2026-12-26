@@ -35,7 +35,8 @@ class Settings(Input):
     # multiplier at a rain age of 0 to full dry grip at this age.
     drying_time_hours: Annotated[float, Field(gt=0, le=48)] = 2
     payload_kg: Annotated[float, Field(ge=0, le=600)] = 80
-    initial_fuel_l: Annotated[float, Field(gt=0, le=200)] | None = 10
+    # Share of a full tank. None ignores the weight of the fuel and its limit.
+    initial_fuel_share: Annotated[float, Field(gt=0, le=1)] | None = 0.5
     # Distance driven since a cold start when the route begins. 0 starts with a
     # cold engine, None with a warm one.
     cold_start_m: Annotated[float, Field(ge=0)] | None = None
@@ -67,9 +68,9 @@ class Settings(Input):
         return self
 
     def fuel_in_tank_l(self, vehicle: Vehicle) -> float | None:
-        if self.initial_fuel_l is None:
+        if self.initial_fuel_share is None:
             return None
-        return min(self.initial_fuel_l, vehicle.chassis.tank_l)
+        return self.initial_fuel_share * vehicle.chassis.tank_l
 
 
 class Draft(Input):
