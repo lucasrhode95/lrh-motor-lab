@@ -55,6 +55,7 @@ export type Settings = {
   fuel_weight: number;
   /** How hard it may brake and corner: 0 is gentle, 1 is sporty. */
   sportiness: number;
+  avoid_pulse_and_glide: boolean;
   step_min_m: number;
   step_max_m: number;
   interval_budget: number | null;
@@ -63,7 +64,6 @@ export type Settings = {
   start_speed_mps: number;
   finish: "rolling" | "stop" | "start_speed";
   speed_step_mps: number;
-  clutch_penalty_ml: number;
   high_rpm_threshold: number;
   lug_ceiling_fraction: number | null;
   lug_load_threshold: number;

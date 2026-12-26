@@ -68,6 +68,7 @@ class Road(NamedTuple):
     wait_kg: np.ndarray
     ends: np.ndarray  # the route, or at a stop
     stops: np.ndarray
+    slow_to: np.ndarray  # slowing down is free until this speed
     # Speed targets. A missing average is NaN and a missing maximum infinite.
     banded: np.ndarray
     lower: np.ndarray
@@ -141,14 +142,21 @@ def corner_force_limit(share: float, grip: float) -> float:
 
 
 @formula
-def band_cost(
+def slowing_cost(car: Machine, road: Road, i: int, v0: float, v1: float) -> float:
+    """Penalty for slowing down without a reason, in weighted seconds."""
+    return car.score.slowing_cost_s * max(0.0, min(v0, road.slow_to[i]) - v1)
+
+
+@formula
+def pace_cost(
     car: Machine, road: Road, i: int, v0: float, v1: float, duration: float
 ) -> float:
-    """Penalty for missing the speed targets, in weighted seconds."""
-    if not road.banded[i]:
-        return 0.0
-    band = road.lower[i], road.target[i], road.upper[i]
-    return tracking_cost(car.score, v0, v1, duration, *band)
+    """``slowing_cost`` and the penalty for missing the speed targets."""
+    cost = slowing_cost(car, road, i, v0, v1)
+    if road.banded[i]:
+        band = road.lower[i], road.target[i], road.upper[i]
+        cost += tracking_cost(car.score, v0, v1, duration, *band)
+    return cost
 
 
 @formula
@@ -191,7 +199,7 @@ def move_between(car: Machine, road: Road, i: int, v0: float, v1: float) -> Move
             return IMPOSSIBLE
         traction = min(traction, capacity)
         cost = corner_cost(car.score, share, duration)
-    cost += time_cost(car.score, duration, band_cost(car, road, i, v0, v1, duration))
+    cost += time_cost(car.score, duration, pace_cost(car, road, i, v0, v1, duration))
     return Move(True, acceleration, force, traction, front, duration, cost, capacity)
 
 

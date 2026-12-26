@@ -17,7 +17,7 @@ from .solve_lights import solve_lights
 from .trace import path_rows, plan_result
 
 MODEL_VERSION = "spatial-physics-v11"
-OPTIMIZER_VERSION = "spatial-path-v22"
+OPTIMIZER_VERSION = "spatial-path-v23"
 
 
 def _solve_single(

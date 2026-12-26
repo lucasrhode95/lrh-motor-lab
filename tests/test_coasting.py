@@ -1,14 +1,16 @@
 """Steady trips at a matched average speed: pulse and glide, coasting and fuel cut."""
 
 from functools import cache
+from math import inf
 
 import pytest
-from routes import make_route
+from routes import make_route, stop_sign
 
 from motor_lab.physics.driveline import rpm_per_mps
 from motor_lab.physics.engine import EngineModel
 from motor_lab.physics.forces import road_loads
 from motor_lab.physics.torque_curve import estimate_curve
+from motor_lab.planning.manual import ManualModel
 from motor_lab.planning.solve import solve
 from motor_lab.road import LocalRoad
 from motor_lab.settings import Settings
@@ -29,7 +31,7 @@ def matched(bike):
             use_speed_targets=False,
             start_speed_mps=kmh / 3.6,
             finish="start_speed",
-            **{"clutch_penalty_ml": 0, "initial_fuel_share": 0.5, **extra},
+            **{"avoid_pulse_and_glide": False, **extra},
         )
         return solve(route, bike, settings)
 
@@ -82,14 +84,58 @@ def test_landing_a_glide_on_the_speed_grid_is_not_braking(matched):
     assert all(step["brake"] == 0 for step in plan)
 
 
-def test_clutch_cycle_penalty_trades_fuel_for_fewer_cycles(matched):
-    free = matched(40)
-    penalized = matched(40, clutch_penalty_ml=0.2)
-    steady = matched(40, clutch_penalty_ml=5)
-    cycles = [r["summary"]["clutch_engagements"] for r in (free, penalized, steady)]
-    assert cycles[0] > cycles[1] > cycles[2] == 0
-    fuel = [r["summary"]["fuel_l"] for r in (free, penalized, steady)]
-    assert fuel[0] < fuel[2] and fuel[1] < fuel[2]
+def test_avoiding_pulse_and_glide_holds_the_speed_for_a_little_more_fuel(matched):
+    pulsing, steady = matched(40), matched(40, avoid_pulse_and_glide=True)
+    assert pulsing["summary"]["clutch_engagements"] > 6
+    # The end of a route is free, so a glide or two may remain there.
+    assert steady["summary"]["clutch_engagements"] <= 2
+    assert pulsing["summary"]["fuel_l"] < steady["summary"]["fuel_l"]
+
+
+def test_avoiding_pulse_and_glide_keeps_the_glide_to_a_stop(bike):
+    route = make_route(2000, events=[stop_sign(1200)])
+    settings = Settings(use_speed_targets=False, finish="rolling")
+    glides = [
+        step
+        for step in solve(route, bike, settings)["plan"]
+        if step["load"] == 0 and not step["shifting"] and step["start_speed_mps"] > 0
+    ]
+    before_the_stop = [g for g in glides if 900 <= g["start_distance_m"] < 1200]
+    assert (
+        sum(g["end_distance_m"] - g["start_distance_m"] for g in before_the_stop) > 50
+    )
+    lost = sum(
+        max(0, g["start_speed_mps"] - g["end_speed_mps"])
+        for g in glides
+        if g["start_distance_m"] < 900
+    )
+    assert lost < 2
+
+
+def test_slowing_down_is_free_only_until_the_speed_the_road_ahead_asks_for(bike):
+    route = make_route(
+        3000,
+        points=[
+            {"distance_m": 0, "reference_speed_mps": 20},
+            {"distance_m": 1000, "reference_speed_mps": 12},
+        ],
+        events=[stop_sign(2000)],
+    )
+    settings = Settings(finish="rolling")
+    model = ManualModel(route, bike, settings, estimate_curve(bike.engine))
+    at = {start: model.road.slow_to[i] for i, start in enumerate(model.stations[:-1])}
+
+    def seen(low: float, high: float) -> set[float]:
+        return {round(speed, 6) for start, speed in at.items() if low <= start < high}
+
+    # The average speed has a tolerance of 10%.
+    assert seen(0, 250) == {18}
+    assert seen(350, 650) == {inf}
+    assert seen(750, 1250) == {10.8}
+    assert seen(1350, 1650) == {inf}
+    assert seen(1750, 2000) == {0}
+    assert seen(2000, 2650) == {inf}
+    assert seen(2750, 3000) == {0}
 
 
 def test_default_speed_grid_matches_a_finer_grid(matched):

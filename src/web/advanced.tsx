@@ -6,8 +6,8 @@ import { goalLabel, number } from "./model";
 import type { Route, Settings } from "./model";
 
 export const simulationGroups = {
-  Trip: ["fuel_weight", "sportiness", "start_speed_mps", "finish", "payload_kg", "initial_fuel_share", "cold_start_m"],
-  Driver: ["launch_release_time_s", "launch_max_accel_mps2", "clutch_penalty_ml", "high_rpm_threshold", "lug_ceiling_fraction", "lug_load_threshold", "below_weight", "above_weight", "reference_weight", "reference_deadband"],
+  Trip: ["fuel_weight", "sportiness", "avoid_pulse_and_glide", "start_speed_mps", "finish", "payload_kg", "initial_fuel_share", "cold_start_m"],
+  Driver: ["launch_release_time_s", "launch_max_accel_mps2", "high_rpm_threshold", "lug_ceiling_fraction", "lug_load_threshold", "below_weight", "above_weight", "reference_weight", "reference_deadband"],
   "Road & weather": ["wet_grip_multiplier", "drying_time_hours"],
   "Traffic signals": ["event_visibility_m", "stop_deceleration_mps2", "traffic_light_cycle_s", "traffic_light_green_share", "traffic_light_wait_s", "stop_sign_wait_s"],
   Solver: ["step_min_m", "step_max_m", "interval_budget", "speed_step_mps", "signal_bucket_s", "signal_state_limit", "signal_draws"],
@@ -80,6 +80,9 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
           meaning={goalMeaning(settings.fuel_weight)} help="What the plan is for. Towards Economy it saves fuel and takes longer. Towards Performance it saves time and burns more. The speed targets count the same everywhere." />)}
         {field("sportiness", "the driving style", <Slider label="Gentle or sporty" low="Gentle" high="Sporty" value={settings.sportiness} change={value => set("sportiness", value)}
           meaning={styleMeaning(settings.sportiness)} help="How hard the plan may brake and lean on the tires in curves before it counts against it. It is about comfort, and not a limit." />)}
+        {field("avoid_pulse_and_glide", "pulse and glide", <Check label="Avoid pulse and glide"
+          help="Speeding up and then gliding, over and over, saves fuel, but nobody drives like that in traffic. On, the plan holds its speed on open road, and still glides towards lights, stops, curves and slower limits. Off, it may do whatever saves the most."
+          checked={settings.avoid_pulse_and_glide} change={avoid => set("avoid_pulse_and_glide", avoid)} />)}
         <div className="form-grid">
           {numeric("start_speed_mps", "Starting speed (km/h)", 0, 288, { scale: 3.6, help: "Speed at the start of the route. 0 is a standing start in first gear. A higher value starts the trip already rolling." })}
           {field("finish", "Finish", <Field label="Finish" help="How the trip must end at the destination. Rolling: any speed, but at least the minimum speed target there. Finish at starting speed: at least the starting speed, so plans can't save fuel by slowing down before the line. Stopped: at a standstill."><select value={settings.finish} onChange={e => set("finish", e.target.value as Settings["finish"])}>
@@ -88,16 +91,15 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
           {numeric("payload_kg", "People and cargo (kg)", 0, 600, { help: "Everyone and everything on board besides the vehicle and its fuel, the driver included." })}
           {numeric("initial_fuel_share", "Starting fuel (% of the tank)", 1, 100, { optional: true, scale: 100, help: "How full the tank is at the start. The fuel adds mass, and the plan cannot burn more than this. Blank ignores fuel mass and the fuel limit." })}
         </div>
+        {tankCapacity !== undefined && settings.initial_fuel_share !== null && <small>The trip starts with {number(settings.initial_fuel_share * tankCapacity)} L in the {number(tankCapacity)} L tank.</small>}
         {field("cold_start_m", "Cold engine", <Check label="Cold engine at the start"
           help="Adds the extra fuel a cold engine burns: about 13% when you set off at 20 °C, falling to nothing after 13 km. Colder air adds more. The numbers are averages of petrol cars. Leave it off to compare plans with a warm engine."
           checked={settings.cold_start_m !== null} change={cold => set("cold_start_m", cold ? 0 : null)} />)}
-        {tankCapacity !== undefined && settings.initial_fuel_share !== null && <small>The trip starts with {number(settings.initial_fuel_share * tankCapacity)} L in the {number(tankCapacity)} L tank.</small>}
       </>}
       {section === "Driver" && <>
         <div className="form-grid">
           {!automatic && numeric("launch_release_time_s", "Minimum launch clutch release time (s)", 0.1, 10, { optional: true, step: 0.1, help: "From a standing start, the clutch slips for at least this long before it fully engages. Blank lets the solver pick the slip time." })}
           {numeric("launch_max_accel_mps2", "Comfortable launch acceleration (m/s²)", 0.1, 20, { optional: true, step: 0.1, help: "Highest acceleration at take-off, while the clutch or the torque converter slips. Blank sets no extra limit." })}
-          {!automatic && numeric("clutch_penalty_ml", "Clutch cycle penalty (mL)", 0, 50, { help: "Cost added each time the clutch opens to coast and closes again, counted as if it burned this much fuel. It stands for driver effort and wear. Higher values mean fewer coast-and-pulse cycles. 0 makes cycling free." })}
           {numeric("high_rpm_threshold", "High-RPM penalty starts at (% of redline)", 0, 100, { scale: 100, help: "Revving above this share of the redline counts against the plan, more the closer it gets to the redline. 85% of a 9,500 RPM redline starts at about 8,100 RPM." })}
           {!automatic && numeric("lug_ceiling_fraction", "Lugging zone top (% of idle-to-rated span)", 0, 100, { optional: true, scale: 100, help: "Lugging is opening the throttle wide at low RPM. This sets where low RPM ends: idle plus this share of the way from idle to peak-power RPM. The penalty is strongest at idle and fades to zero there. Blank uses 25% for a carburetor and 12.5% for injection; on the Haojue, 25% is about 3,350 RPM." })}
           {!automatic && numeric("lug_load_threshold", "Lugging penalty above throttle (%)", 0, 100, { scale: 100, help: "Lugging counts only above this throttle opening, from 0% closed to 100% full load. Gentle throttle at low RPM stays free." })}
@@ -106,7 +108,7 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
         <div className="form-grid">
           {numeric("below_weight", "Below minimum", 0, 10000, { disabled: !settings.use_speed_targets, help: "How strongly driving slower than the minimum speed target counts against the plan. The cost grows with the square of the shortfall and with the time spent there. 0 ignores the minimum." })}
           {numeric("above_weight", "Above maximum", 0, 10000, { disabled: !settings.use_speed_targets, help: "How strongly driving faster than the maximum speed target counts against the plan. The cost grows with the square of the excess and with the time spent there. 0 ignores the maximum." })}
-          {numeric("reference_weight", "Deviation from average", 0, 10000, { disabled: !settings.use_speed_targets, help: "How strongly straying from the average speed target, beyond the tolerance, counts against the plan. Keep it low so the plan can still pulse and glide around the average. 0 ignores the average." })}
+          {numeric("reference_weight", "Deviation from average", 0, 10000, { disabled: !settings.use_speed_targets, help: "How strongly straying from the average speed target, beyond the tolerance, counts against the plan. Keep it low so the plan can still coast. 0 ignores the average." })}
           {numeric("reference_deadband", "Average speed tolerance (±%)", 0, 100, { scale: 100, disabled: !settings.use_speed_targets,
             help: "Speeds this close to the average speed target cost nothing. At 50 km/h, 10% gives 45–55 km/h. The minimum and maximum still count." })}
         </div>

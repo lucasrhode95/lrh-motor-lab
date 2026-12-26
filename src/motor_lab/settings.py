@@ -14,6 +14,8 @@ class Settings(Input):
     fuel_weight: Fraction = 0.5
     # How hard it may brake and corner: 0 is gentle, 1 is sporty.
     sportiness: Fraction = 0.2
+    # Hold the speed on open road, where speeding up and gliding would save fuel.
+    avoid_pulse_and_glide: bool = True
     step_min_m: Annotated[float, Field(ge=0.5, le=50, multiple_of=0.5)] = 1
     step_max_m: Annotated[float, Field(ge=2, le=250, multiple_of=0.5)] = 100
     interval_budget: Annotated[int, Field(ge=20, le=20000)] | None = None
@@ -22,8 +24,6 @@ class Settings(Input):
     start_speed_mps: Annotated[float, Field(ge=0, le=80)] = 0
     finish: Literal["rolling", "stop", "start_speed"] = "stop"
     speed_step_mps: Annotated[float, Field(ge=0.1, le=5)] = 0.5
-    # Fuel-equivalent cost of each declutch-and-re-engage cycle (effort, wear).
-    clutch_penalty_ml: Annotated[float, Field(ge=0, le=50)] = 0.1
     # Engine-use comfort penalties. High revs are penalized above this share
     # of the redline; wide throttle is penalized below the lugging ceiling,
     # fading to zero at that ceiling, once load exceeds the load threshold.

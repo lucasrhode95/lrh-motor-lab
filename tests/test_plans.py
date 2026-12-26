@@ -39,7 +39,6 @@ def test_launch_converges_and_the_goal_selects_its_intensity(bike):
                     reference_weight=0.1,
                     finish="rolling",
                     initial_fuel_share=0.5,
-                    clutch_penalty_ml=0,
                     # Isolate the goal's effect from the lugging zone,
                     # which lifts the gentlest launch above its ceiling.
                     lug_ceiling_fraction=0,
@@ -125,7 +124,6 @@ def test_solver_persists_selected_transitions(fixture, bike):
 
 def test_fuel_is_optional_and_defaults_to_half_a_tank(bike):
     settings = Settings()
-    assert settings.clutch_penalty_ml == 0.1
     assert settings.fuel_in_tank_l(bike) == bike.chassis.tank_l / 2
     empty = Settings(initial_fuel_share=None)
     route = flat_route()

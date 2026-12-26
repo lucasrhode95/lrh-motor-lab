@@ -30,10 +30,11 @@ from .motion import (
     Machine,
     Move,
     Road,
-    band_cost,
     governor,
     may_arrive,
     move_between,
+    pace_cost,
+    slowing_cost,
     tyres_hold,
 )
 from .score import brake_cost, fuel_cost, lug_cost, rev_cost, time_cost, tip_in
@@ -235,7 +236,7 @@ def _drive(
                 score, max(first, engine.idle_rpm), load, flow, engaged
             )
             fuel += extra
-            cost += tip_cost + (score.shift_cost if shifting else score.clutch_cost)
+            cost += tip_cost + score.shift_cost
         cost += (
             fuel_cost(score, fuel)
             + brake_cost(score, brake, road.brake_capacity[i], duration)
@@ -309,12 +310,12 @@ def _launch(
         opening = load if starting or v0 <= STOP_SPEED + 1e-9 else 0.0
         tip_cost, extra = tip_in(score, rpm, opening, flow, travel)
         fuel += extra
-        tracking = band_cost(car, road, i, v0, v1, travel)
+        tracking = pace_cost(car, road, i, v0, v1, travel)
         if starting:
             rev_time, rev_fuel = spin_up(car, rpm, density)
             elapsed += rev_time
             fuel += rev_fuel * road.burn[i]
-            tracking += band_cost(car, road, i, v0, v0, rev_time)
+            tracking += pace_cost(car, road, i, v0, v0, rev_time)
         cost = (
             time_cost(score, elapsed, tracking)
             + fuel_cost(score, fuel)
@@ -527,7 +528,7 @@ def _spanning_shifts(
                 n,
                 start * size + rolling(grid, prior, column),
                 (start + span) * size + in_gear(grid, gear, target),
-                cost + score.clutch_cost + shift_cost,
+                cost + score.shift_cost + shift_cost,
                 seconds,
                 fuel,
                 0.0,
@@ -597,7 +598,10 @@ def _long_shift(
     edges: Edges,
     n: int,
 ) -> tuple[Edges, int]:
-    """Follow one shift, with ``gap`` seconds left before the clutch closes."""
+    """Follow one shift, with ``gap`` seconds left before the clutch closes.
+
+    A shift has a cost of its own, so the speed it loses is not charged again.
+    """
     speeds, size = grid.speeds, grid.layer_size
     speed = speeds[column]
     seconds, fuel, cost = 0.0, 0.0, car.score.shift_cost
@@ -630,12 +634,13 @@ def _long_shift(
                     continue
                 if n == len(edges.tails):
                     edges = first_edges(edges, n, 2 * n)
+                lost = slowing_cost(car, road, i, speed, landing)
                 n = put(
                     edges,
                     n,
                     start * size + in_gear(grid, prior, column),
                     (i + 1) * size + in_gear(grid, gear, target),
-                    cost + done.cost,
+                    cost + done.cost - time_cost(car.score, 0.0, lost),
                     seconds + done.duration,
                     fuel + done.fuel,
                     done.load,
@@ -663,7 +668,8 @@ def _long_shift(
             break
         seconds += done.duration
         fuel += done.fuel
-        cost += done.cost
+        lost = slowing_cost(car, road, i, speed, reached)
+        cost += done.cost - time_cost(car.score, 0.0, lost)
         gap = 0.0 if closes else gap - done.duration
         work = 0.0 if closes else work
         speed = reached

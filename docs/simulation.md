@@ -79,19 +79,20 @@ comparison on every test run.
 ### Real trips from Curitiba
 
 Roads, speed limits and lights come from OpenStreetMap, elevation and weather from
-Open-Meteo. The goal is **Balanced** and the engine starts warm.
+Open-Meteo. All settings are the defaults, so the goal is
+**Balanced** and the engine starts warm.
 
 | Trip | Vehicle | Distance | Lights | Time | Average | Fuel | Economy |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Santa Felicidade to Batel | HB20 automatic | 7.9 km | 13 | 15 min | 32 km/h | 0.43 L | 18.6 km/L |
-| Rodoferroviária to Barigui | HB20 automatic | 8.5 km | 37 | 22 min | 23 km/h | 0.61 L | 14.0 km/L |
-| Politécnico to Ópera de Arame | HB20 automatic | 11.0 km | 23 | 20 min | 32 km/h | 0.71 L | 15.4 km/L |
-| Praça Tiradentes to the airport | HB20 automatic | 17.7 km | 36 | 29 min | 36 km/h | 0.97 L | 18.3 km/L |
-| Praça Tiradentes to the airport | Chopper Road 150 | 17.7 km | 36 | 30 min | 36 km/h | 0.43 L | 41.0 km/L |
-| Florianópolis | HB20 automatic | 302 km | 43 | 4 h 23 min | 69 km/h | 12.4 L | 24.3 km/L |
-| Florianópolis | Chopper Road 150 | 302 km | 43 | 4 h 30 min | 67 km/h | 8.5 L | 35.6 km/L |
-| São Paulo | HB20 automatic | 401 km | 63 | 5 h 55 min | 68 km/h | 18.2 L | 22.0 km/L |
-| Foz do Iguaçu | HB20 automatic | 636 km | 24 | 9 h 15 min | 69 km/h | 27.9 L | 22.8 km/L |
+| Santa Felicidade to Batel | HB20 automatic | 7.9 km | 13 | 15 min | 32 km/h | 0.43 L | 18.4 km/L |
+| Rodoferroviária to Barigui | HB20 automatic | 8.5 km | 37 | 22 min | 23 km/h | 0.61 L | 13.8 km/L |
+| Politécnico to Ópera de Arame | HB20 automatic | 11.0 km | 23 | 20 min | 32 km/h | 0.72 L | 15.3 km/L |
+| Praça Tiradentes to the airport | HB20 automatic | 17.7 km | 36 | 29 min | 36 km/h | 0.99 L | 17.8 km/L |
+| Praça Tiradentes to the airport | Chopper Road 150 | 17.7 km | 36 | 30 min | 36 km/h | 0.45 L | 39.5 km/L |
+| Florianópolis | HB20 automatic | 302 km | 43 | 4 h 22 min | 69 km/h | 12.7 L | 23.7 km/L |
+| Florianópolis | Chopper Road 150 | 302 km | 43 | 4 h 31 min | 67 km/h | 8.7 L | 34.6 km/L |
+| São Paulo | HB20 automatic | 401 km | 63 | 5 h 53 min | 68 km/h | 18.7 L | 21.4 km/L |
+| Foz do Iguaçu | HB20 automatic | 636 km | 24 | 9 h 13 min | 69 km/h | 28.5 L | 22.3 km/L |
 
 - **Do the times make sense?** Google Maps expects about 9 h 10 min to Foz, 5 h 50 min
   to São Paulo and 4 h 20 min to Florianópolis on a Tuesday at 10:00. See
@@ -126,21 +127,21 @@ The answer should not depend on how the calculation starts:
 
 | Vehicle | First speed step | Score | Time | Fuel |
 | --- | ---: | ---: | ---: | ---: |
-| Chopper Road 150 | 1.8 km/h | 1.1719 | 211.3 s | 129.0 mL |
-| Chopper Road 150 | 3.6 km/h | 1.1719 | 211.0 s | 129.1 mL |
-| Chopper Road 150 | 7.2 km/h | 1.1719 | 211.3 s | 129.0 mL |
-| HB20 manual | 1.8 km/h | 1.4165 | 201.3 s | 185.6 mL |
-| HB20 manual | 3.6 km/h | 1.4165 | 201.3 s | 185.6 mL |
-| HB20 manual | 7.2 km/h | 1.4171 | 205.1 s | 184.3 mL |
+| Chopper Road 150 | 1.8 km/h | 1.1826 | 212.0 s | 132.6 mL |
+| Chopper Road 150 | 3.6 km/h | 1.1826 | 212.0 s | 132.6 mL |
+| Chopper Road 150 | 7.2 km/h | 1.1826 | 212.0 s | 132.6 mL |
+| HB20 manual | 1.8 km/h | 1.4377 | 203.4 s | 189.6 mL |
+| HB20 manual | 3.6 km/h | 1.4377 | 203.4 s | 189.6 mL |
+| HB20 manual | 7.2 km/h | 1.4377 | 203.7 s | 189.5 mL |
 
 Long routes are planned in stretches. That should not change the answer either:
 
 | Vehicle | Planned | Score | Time | Fuel |
 | --- | --- | ---: | ---: | ---: |
-| Chopper Road 150 | Whole | 1.0223 | 1,013.1 s | 623 mL |
-| Chopper Road 150 | In stretches | 1.0222 | 1,014.1 s | 623 mL |
-| HB20 manual | Whole | 1.1490 | 975.1 s | 774 mL |
-| HB20 manual | In stretches | 1.1478 | 976.0 s | 771 mL |
+| Chopper Road 150 | Whole | 1.0309 | 1,016.9 s | 640 mL |
+| Chopper Road 150 | In stretches | 1.0309 | 1,017.4 s | 640 mL |
+| HB20 manual | Whole | 1.1780 | 967.9 s | 795 mL |
+| HB20 manual | In stretches | 1.1783 | 965.7 s | 798 mL |
 
 ## The road
 
@@ -325,6 +326,8 @@ Every plan gets a score. Lower is better. The score adds:
 - **Hard braking and hard cornering,** from a point set by the slider from **Gentle** to
   **Sporty**.
 - **High revs, lugging and each gear change.**
+- **Losing speed without a reason,** unless **Avoid pulse and glide** is off. See
+  [coasting on purpose](#coasting-on-purpose).
 
 There is one model behind both sliders. They only change what counts:
 
@@ -363,7 +366,8 @@ finish at the starting speed. Otherwise a plan can win by arriving slower.
 - Speed: 22 below the band, 55 above, 5 away from the average, times the squared
   difference over time.
 - Braking, cornering, revs and lugging: 20 times the squared excess over time.
-- Gear change: 0.25 s. Clutch cycle: 0.1 mL of fuel.
+- Gear change, or closing the clutch after a glide: 0.25 s.
+- Losing speed without a reason: 2 s for every 1 m/s (3.6 km/h).
 - Lateness: `5 × (lateness / target)²`.
 - High revs start at 85% of the redline. Lugging fades out at 25% (carburettor)
   or 12.5% (injection) of the way from idle to peak-power RPM.
@@ -434,11 +438,25 @@ stretch hurried by the same share.
 
 ## Coasting on purpose
 
-Economy plans often accelerate briskly, then coast, then repeat. This is called
-pulse and glide. It works because the engine is wasteful at light throttle: a few
-strong pulls and free rolling burn less than a steady light throttle.
+The cheapest way to drive is often to accelerate briskly, coast, and repeat. This is
+called pulse and glide. It works because the engine is wasteful at light throttle: a
+few strong pulls and free rolling burn less than a steady light throttle.
 
-On a flat 3 km road, holding the average speed:
+Nobody drives like that in traffic, so **Avoid pulse and glide** is on by default. The
+plan then pays for losing speed without a reason. Useful coasting stays free:
+
+- **Before a stop or the finish:** the last 300 m.
+- **Before a light:** from where the driver sees it.
+- **Around a curve or a drop in the target speed:** 300 m on each side, down to the speed
+  it asks for.
+- **Downhill:** rolling without losing speed is always free.
+- **During a gear change,** which has a cost of its own.
+
+It works the same for manual and automatic gearboxes. On a 10.8 km motorcycle trip
+through Curitiba, the five pulses on the highway disappear. The trip burns 2.5% more fuel
+and takes the same time.
+
+With the switch off, on a flat 3 km road, holding the average speed:
 
 | Vehicle | Average speed | Steady | Best plan | Gain | Speeds used |
 | --- | ---: | ---: | ---: | ---: | --- |

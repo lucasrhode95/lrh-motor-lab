@@ -8,7 +8,7 @@ from ..physics.driveline import gearbox_drag
 from ..physics.engine import fmep, full_torque, operate
 from ..physics.forces import G
 from ..units import RPM_TO_RAD_S
-from .motion import Machine, Road, band_cost, corner_load, governor, road_force
+from .motion import Machine, Road, corner_load, governor, pace_cost, road_force
 from .score import (
     brake_cost,
     corner_cost,
@@ -125,7 +125,7 @@ def stroke(
         fuel += extra
     brake = drive - force
     cost = (
-        time_cost(score, duration, band_cost(car, road, i, v0, v1, duration))
+        time_cost(score, duration, pace_cost(car, road, i, v0, v1, duration))
         + fuel_cost(score, fuel)
         + brake_cost(score, brake, road.brake_capacity[i], duration)
         + rev_cost(score, v0 * factor, v1 * factor, duration)

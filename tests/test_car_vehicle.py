@@ -148,12 +148,12 @@ def test_the_hb20_burns_more_per_kilometre_when_it_cruises_faster(automatic):
 
 
 def test_the_route_model_runs_the_car_physics(manual):
+    settings = Settings()
     model = ManualModel(
-        flat(500, 20.0), manual, Settings(), estimate_curve(manual.engine)
+        flat(500, 20.0), manual, settings, estimate_curve(manual.engine)
     )
-    assert model.mass == pytest.approx(
-        manual.mass_kg(10 * manual.fuel.density_kg_l, 80), rel=0.01
-    )
+    fuel_kg = settings.fuel_in_tank_l(manual) * manual.fuel.density_kg_l
+    assert model.mass == pytest.approx(manual.mass_kg(fuel_kg, 80))
 
 
 def test_the_api_stores_and_lists_a_car(tmp_path, automatic):

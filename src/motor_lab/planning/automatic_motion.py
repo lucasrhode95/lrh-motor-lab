@@ -17,11 +17,11 @@ from .motion import (
     Grid,
     Machine,
     Road,
-    band_cost,
     corner_load,
     governor,
     may_arrive,
     move_between,
+    pace_cost,
     road_force,
     tyres_hold,
 )
@@ -217,7 +217,7 @@ def _ride_cost(
     car: Machine, road: Road, i: int, v0: float, v1: float, done: Ride
 ) -> float:
     duration = done.duration
-    tracking = band_cost(car, road, i, v0, v1, duration)
+    tracking = pace_cost(car, road, i, v0, v1, duration)
     cost = time_cost(car.score, duration, tracking) + _engine_cost(car, road, i, done)
     if road.curvature[i]:
         _, share = corner_load(car.mass, v0, v1, road.curvature[i], road.grip[i])
