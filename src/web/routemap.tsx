@@ -4,6 +4,8 @@ import "leaflet/dist/leaflet.css";
 import { useCursorPosition } from "./chart";
 import type { Cursor } from "./chart";
 import type { RouteEvent, Track } from "./model";
+import { addsToSelection, DRAG_PX } from "./route/pointer";
+import type { Anchor } from "./route/pointer";
 
 export type Spot = { lat: number; lng: number };
 export type MapView = Spot & { zoom: number };
@@ -11,7 +13,56 @@ export type MapView = Spot & { zoom: number };
 export type MapClick = Spot & { x: number; y: number };
 /** A route point on the map: the start, the destination, or a stop by its index. */
 export type PointRef = "start" | "end" | number;
+/**
+ * Events picked on the map: a click on one, a box around several, or none for a click elsewhere.
+ * `add` keeps the others selected. `clicked` is set for a click on an event: beside the map, level with it.
+ */
+export type MapSelect = (events: RouteEvent[], add: boolean, clicked?: Anchor) => void;
 const emptyTrack: Track = [];
+
+/** Drag with the left button to draw a box, or with the right one to move the map. Touch still moves it. Returns the cleanup. */
+function boxSelect(view: L.Map, selecting: () => boolean, done: (box: L.Bounds, add: boolean) => void) {
+  const holder = view.getContainer();
+  const press = (event: MouseEvent) => {
+    if (!selecting() || event.button !== 0 && event.button !== 2 || (event.target as Element).closest(".leaflet-control")) return;
+    // Leaflet would move the map with the left button, and zoom to the box with Shift.
+    event.stopPropagation();
+    event.preventDefault();
+    holder.focus({ preventScroll: true });
+    const from = view.mouseEventToContainerPoint(event);
+    let last = from;
+    let box: HTMLElement | null = null;
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
+    const end = () => { listeners.abort(); box?.remove(); };
+    window.addEventListener("mousemove", move => {
+      // The button was released outside the window.
+      if (!move.buttons) { end(); return; }
+      const to = view.mouseEventToContainerPoint(move);
+      if (event.button === 2) { view.panBy(last.subtract(to), { animate: false }); last = to; return; }
+      if (!box && from.distanceTo(to) < DRAG_PX) return;
+      box ??= L.DomUtil.create("div", "map-select-box", holder);
+      last = to;
+      const { min, max } = L.bounds([from, to]);
+      Object.assign(box.style, { left: `${min!.x}px`, top: `${min!.y}px`, width: `${max!.x - min!.x}px`, height: `${max!.y - min!.y}px` });
+    }, options);
+    window.addEventListener("mouseup", up => {
+      if (up.button !== event.button) return;
+      const drawn = box !== null;
+      end();
+      if (!drawn) return;
+      // The browser follows a drag with a click, which is not a click on the map.
+      const swallow = (click: MouseEvent) => click.stopPropagation();
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+      done(L.bounds([from, last]), addsToSelection(up));
+    }, options);
+  };
+  const mounted = new AbortController();
+  holder.addEventListener("mousedown", press, { capture: true, signal: mounted.signal });
+  holder.addEventListener("contextmenu", event => { if (selecting()) event.preventDefault(); }, { signal: mounted.signal });
+  return () => mounted.abort();
+}
 
 export function valueOnTrack(track: Track, distance: number): Spot {
   let low = 0;
@@ -81,25 +132,31 @@ export function PointBadge({ kind, number }: { kind: PointKind; number?: number 
 /** A route map with a dot at the hovered position; `distanceAt` turns that position into metres. */
 export function CursorMap({ cursor, distanceAt = position => position, ...map }: {
   label?: string; track?: Track; cursor: Cursor; distanceAt?: (position: number) => number;
-  distanceRange?: [number, number]; events: RouteEvent[];
+  distanceRange?: [number, number]; events: RouteEvent[]; selected?: ReadonlySet<RouteEvent>; select?: MapSelect;
 }) {
   const position = useCursorPosition(cursor);
   return <RouteMap {...map} distance={position === null ? null : distanceAt(position)} />;
 }
 
-export function RouteMap({ label = "Route map", track = emptyTrack, distance = null, distanceRange, events = [], start, end, stops = noSpots, pick, move, highlight = null, center, onDrag }: {
+export function RouteMap({ label = "Route map", track = emptyTrack, distance = null, distanceRange, events = [], start, end, stops = noSpots, pick, move, highlight = null, center, onDrag, selected, select }: {
   label?: string; track?: Track; distance?: number | null; start?: Spot | null; end?: Spot | null; stops?: StopSpot[];
   distanceRange?: [number, number]; events?: RouteEvent[]; pick?: (click: MapClick) => void; center?: MapView | null; onDrag?: () => void;
   /** Makes the start, destination and stops draggable, and reports where one was dropped. */
   move?: (point: PointRef, spot: Spot) => void;
   /** The route point whose field has focus, drawn larger on the map. */
   highlight?: PointRef | null;
+  selected?: ReadonlySet<RouteEvent>;
+  /** Makes the events selectable, by click and by box. */
+  select?: MapSelect;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const route = useRef<L.LayerGroup | null>(null);
   const picks = useRef<L.LayerGroup | null>(null);
   const eventMarkers = useRef<L.LayerGroup | null>(null);
+  const eventPins = useRef(new Map<RouteEvent, L.Marker>());
+  const onSelect = useRef(select);
+  onSelect.current = select;
   const marker = useRef<L.CircleMarker | null>(null);
   const onPick = useRef(pick);
   onPick.current = pick;
@@ -123,11 +180,16 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
     view.on("click", event => {
       const spot = view.wrapLatLng(event.latlng);
       onPick.current?.({ lat: spot.lat, lng: spot.lng, x: event.containerPoint.x, y: event.containerPoint.y });
+      onSelect.current?.([], addsToSelection(event.originalEvent));
+    });
+    const stopSelecting = boxSelect(view, () => !!onSelect.current, (box, add) => {
+      const inside = [...eventPins.current].filter(([, pin]) => box.contains(view.latLngToContainerPoint(pin.getLatLng())));
+      onSelect.current!(inside.map(([event]) => event), add);
     });
     view.on("dragstart", () => onDragStart.current?.());
     const size = new ResizeObserver(() => view.invalidateSize());
     size.observe(holder.current);
-    return () => { size.disconnect(); marker.current = null; view.remove(); };
+    return () => { stopSelecting(); size.disconnect(); marker.current = null; view.remove(); };
   }, []);
 
   useEffect(() => {
@@ -218,17 +280,30 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
     const group = eventMarkers.current;
     if (!group) return;
     group.clearLayers();
+    eventPins.current.clear();
     for (const event of events) {
       const spot = valueOnTrack(track, event.distance_m);
-      L.marker([spot.lat, spot.lng], {
+      const pin = L.marker([spot.lat, spot.lng], {
         icon: L.divIcon({ className: "route-event-pin", html: eventSign(event.kind), iconSize: [26, 26], iconAnchor: [13, 13] }),
       }).addTo(group).bindTooltip(() => {
         const tooltip = document.createElement("span");
         tooltip.textContent = eventKinds[event.kind].label + (event.source ? " · " + event.source : "");
         return tooltip;
       });
+      pin.on("click", click => onSelect.current?.([event], addsToSelection(click.originalEvent), {
+        x: holder.current!.getBoundingClientRect().right, y: pin.getElement()!.getBoundingClientRect().top,
+      }));
+      eventPins.current.set(event, pin);
     }
   }, [events, track]);
+
+  useEffect(() => {
+    for (const [event, pin] of eventPins.current) {
+      const on = selected?.has(event) ?? false;
+      pin.getElement()?.classList.toggle("selected", on);
+      pin.setZIndexOffset(on ? 1000 : 0);
+    }
+  }, [selected, events, track]);
 
   useEffect(() => {
     if (!map.current) return;
@@ -241,5 +316,5 @@ export function RouteMap({ label = "Route map", track = emptyTrack, distance = n
     marker.current.setLatLng(position).addTo(map.current).bringToFront();
   }, [distance, track]);
 
-  return <div className="map-holder" role="region" aria-label={label} ref={holder} />;
+  return <div className={`map-holder${select ? " selectable" : ""}`} role="region" aria-label={label} ref={holder} />;
 }

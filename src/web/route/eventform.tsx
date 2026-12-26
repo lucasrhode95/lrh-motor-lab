@@ -15,8 +15,8 @@ export const newLight = (distance: number): RouteEvent => ({
   distance_m: distance, kind: "traffic_light", mode: "probabilistic", cycle_s: null, green_share: null, source: "",
 });
 
-export function EventForm({ editing, edit, route, settings, save, leaveWave, remove }: {
-  editing: EditedEvent; edit: (editing: EditedEvent | null) => void; route: Route; settings: Settings;
+export function EventForm({ editing, edit, close, route, settings, save, leaveWave, remove }: {
+  editing: EditedEvent; edit: (editing: EditedEvent) => void; close: () => void; route: Route; settings: Settings;
   save: () => void; leaveWave: () => void; remove: () => void;
 }) {
   const { index, form, issue } = editing;
@@ -40,7 +40,7 @@ export function EventForm({ editing, edit, route, settings, save, leaveWave, rem
   return <form className="panel controls event-editor" style={beside(editing.anchor, "--event-top", 320, 480)}
     onSubmit={event => { event.preventDefault(); save(); }}>
     <div className="heading"><h3>{index === null ? "Add route event" : eventKinds[form.kind].label}</h3>
-      <IconButton icon={X} label="Close event editor" onClick={() => edit(null)} /></div>
+      <IconButton icon={X} label="Close event editor" onClick={close} /></div>
     <Numeric label="Distance (m)" value={form.distance_m} min={0} max={route.length_m} help="Where the event sits, in metres from the start of the route."
       change={value => { if (value !== null) patch({ distance_m: value }); }} />
     <InputField label="Event type" help="Traffic light: the driver may have to stop, depending on its colour. Stop sign: the driver always stops for its wait. Give way and level crossing: kept for reference; the plan does not slow down for them yet.">

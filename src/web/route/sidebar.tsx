@@ -3,8 +3,9 @@ import { useRef } from "react";
 import type { Cursor } from "../chart";
 import { Balloon, Notice, Numeric } from "../inputs";
 import { downloadRoute } from "../model";
-import type { Route } from "../model";
+import type { Route, RouteEvent } from "../model";
 import { CursorMap } from "../routemap";
+import type { MapSelect } from "../routemap";
 import { rounded } from "./fields";
 
 const missingData = {
@@ -13,8 +14,8 @@ const missingData = {
 };
 
 /** The map, and the length and arrival target of the whole route. */
-export function RouteSidebar({ route, cursor, openMap, change, setLength, reverse, importFile }: {
-  route: Route; cursor: Cursor; openMap: () => void; change: (route: Route) => void;
+export function RouteSidebar({ route, cursor, selected, select, openMap, change, setLength, reverse, importFile }: {
+  route: Route; cursor: Cursor; selected: ReadonlySet<RouteEvent>; select: MapSelect; openMap: () => void; change: (route: Route) => void;
   setLength: (length: number) => void; reverse: () => void; importFile: (file: File) => void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -25,7 +26,7 @@ export function RouteSidebar({ route, cursor, openMap, change, setLength, revers
       <div className="heading"><h2>Map</h2>
         {mapped && <button type="button" onClick={openMap}>Change from map</button>}
       </div>
-      {mapped ? <CursorMap track={route.track} cursor={cursor} events={route.events} />
+      {mapped ? <CursorMap track={route.track} cursor={cursor} events={route.events} selected={selected} select={select} />
         : <button type="button" className="map-cta" onClick={openMap}>
           <RouteIcon aria-hidden="true" />
           <strong>Route from map</strong>

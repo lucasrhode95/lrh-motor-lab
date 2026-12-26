@@ -4,8 +4,11 @@ import type { RouteEvent, Wave } from "../model";
 export const amberFromLimit = (limit: number | null) =>
   limit == null || limit <= 40 / 3.6 ? 3 : limit <= 60 / 3.6 ? 4 : 5;
 
+/** Lights and signs have a chart each, and are never selected together. */
+export const isLight = (event: RouteEvent) => event.kind === "traffic_light";
+
 /** A light whose colour is only known on seeing it. */
-export const isUncertain = (event: RouteEvent) => event.kind === "traffic_light" && event.mode === "probabilistic";
+export const isUncertain = (event: RouteEvent) => isLight(event) && event.mode === "probabilistic";
 
 export const waveColors = ["#a78bfa", "#60a5fa", "#e879f9", "#38bdf8", "#c084fc"];
 

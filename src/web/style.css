@@ -129,6 +129,9 @@ button.drag-handle:active { cursor: grabbing; }
 .notice-action { margin-top: .2rem; }
 .notice .icon-button { flex: none; margin: -.25rem -.3rem 0 0; }
 .route-event-pin { display: grid; place-items: center; background: transparent; border: 0; filter: drop-shadow(0 1px 2px #0009); }
+.route-event-pin.selected { border-radius: 50%; background: var(--panel); box-shadow: 0 0 0 3px var(--accent); }
+.map-holder.selectable.leaflet-grab { cursor: crosshair; }
+.map-select-box { position: absolute; z-index: 800; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 1px solid var(--accent); pointer-events: none; }
 .route-events-editor { position: relative; min-width: 0; }
 .road-condition-editor { position: relative; min-width: 0; display: grid; }
 .road-override { display: flex; align-items: center; gap: .6rem; margin-left: auto; font-size: .8rem; color: var(--muted); }
@@ -154,12 +157,11 @@ button.drag-handle:active { cursor: grabbing; }
 .light-handle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
 .light-readout { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .light-action { display: flex; justify-content: flex-end; margin-top: -.2rem; }
-.wave-bar { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem .7rem; padding: .4rem .6rem; margin-bottom: .45rem; border: 1px solid var(--accent); border-radius: .4rem; background: var(--field); }
+.wave-bar { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem .7rem; padding: .4rem .6rem; margin-top: .45rem; border: 1px solid var(--accent); border-radius: .4rem; background: var(--field); }
 .wave-bar .error { flex-basis: 100%; margin: 0; }
 .route-event-marker .wave-badge { position: absolute; top: -7px; right: -7px; min-width: 1rem; height: 1rem; padding: 0 .18rem; border-radius: .5rem; background: var(--wave-color, var(--accent)); color: #102028; font-size: .62rem; font-weight: 700; line-height: 1rem; text-align: center; pointer-events: none; }
 .route-event-marker.wave-member { opacity: .45; }
 .route-event-marker.wave-member:hover, .route-event-marker.wave-member:focus-visible { opacity: 1; }
-.route-event-marker.picked { outline: 3px dashed var(--event-color); outline-offset: 2px; }
 .wave-bracket { position: absolute; top: calc(50% + 1.15rem); height: 0; border-top: 2px solid var(--wave-color); pointer-events: none; z-index: 3; }
 .wave-bracket .wave-tick { position: absolute; bottom: 0; width: 2px; height: 6px; background: var(--wave-color); transform: translateX(-1px); }
 .wave-bracket .wave-label { position: absolute; top: 2px; left: 0; font-size: .66rem; color: var(--wave-color); white-space: nowrap; }
