@@ -216,7 +216,9 @@ def test_an_arrival_target_works_as_on_a_whole_route(bike):
 
 
 def test_a_trip_beyond_the_tank_asks_for_a_fuel_stop(bike):
-    settings = QUICK.model_copy(update={"initial_fuel_share": 0.1 / bike.chassis.tank_l})
+    settings = QUICK.model_copy(
+        update={"initial_fuel_share": 0.1 / bike.chassis.tank_l}
+    )
     trip = solve_trip(hilly(6000), bike, settings)
     assert trip["fuel_stop"]["start_l"] == pytest.approx(0.1)
     assert trip["fuel_stop"]["needed_l"] > 0.1

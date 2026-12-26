@@ -65,7 +65,7 @@ def test_project_run_profile_history_import_and_restart(tmp_path):
         profile_id = profile.json()["id"]
         assert (tmp_path / "vehicles" / f"{profile_id}.yaml").exists()
         draft["vehicle_id"] = profile_id
-        draft["settings"]["objective"] = "economy"
+        draft["settings"]["fuel_weight"] = 1
         draft["settings"]["use_speed_targets"] = False
         draft["settings"]["initial_fuel_share"] = None
         draft["route"]["time_goal_s"] = 20

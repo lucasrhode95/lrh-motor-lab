@@ -18,7 +18,7 @@ from motor_lab.settings import Settings
 from motor_lab.vehicles import Vehicle
 
 CAR, BIKE = "hyundai-hb20-1-6-mt-2018", "haojue-chopper-road-150"
-SPRINT = Settings(objective="performance", finish="rolling", high_rpm_threshold=1.0)
+SPRINT = Settings(fuel_weight=0, sportiness=1, finish="rolling", high_rpm_threshold=1.0)
 
 
 def flat(length: float) -> Route:

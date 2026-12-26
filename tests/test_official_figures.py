@@ -137,11 +137,13 @@ def test_the_automatic_sprint_agrees_with_a_simulation_in_time_steps(store):
     mass = vehicle.chassis.reference_mass_kg + 80
     stepped = automatic_sprint(vehicle, mass, 100)
     assert 0.8 * 11.0 < stepped < 11.0
+    fuel_l = Settings().fuel_in_tank_l(vehicle)
     settings = Settings(
-        objective="performance",
+        fuel_weight=0,
+        sportiness=1,
         finish="rolling",
         high_rpm_threshold=1.0,
-        payload_kg=mass - vehicle.mass_kg(10 * vehicle.fuel.density_kg_l, 0),
+        payload_kg=mass - vehicle.mass_kg(fuel_l * vehicle.fuel.density_kg_l, 0),
     )
     planned = solve(Route(schema_version=1, length_m=300), vehicle, settings)
     samples = planned["telemetry"]

@@ -1,13 +1,13 @@
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Check, Field, IconButton, Numeric } from "./inputs";
-import { number, objectiveLabel } from "./model";
-import type { Objective, Route, Settings } from "./model";
+import { Check, Field, IconButton, Numeric, Slider } from "./inputs";
+import { goalLabel, number } from "./model";
+import type { Route, Settings } from "./model";
 
 export const simulationGroups = {
-  Trip: ["objective", "fuel_weight", "start_speed_mps", "finish", "payload_kg", "initial_fuel_share", "cold_start_m"],
-  Driver: ["launch_release_time_s", "launch_max_accel_mps2", "clutch_penalty_ml", "brake_threshold", "corner_threshold", "high_rpm_threshold", "lug_ceiling_fraction", "lug_load_threshold", "below_weight", "above_weight", "reference_weight", "reference_deadband"],
+  Trip: ["fuel_weight", "sportiness", "start_speed_mps", "finish", "payload_kg", "initial_fuel_share", "cold_start_m"],
+  Driver: ["launch_release_time_s", "launch_max_accel_mps2", "clutch_penalty_ml", "high_rpm_threshold", "lug_ceiling_fraction", "lug_load_threshold", "below_weight", "above_weight", "reference_weight", "reference_deadband"],
   "Road & weather": ["wet_grip_multiplier", "drying_time_hours"],
   "Traffic signals": ["event_visibility_m", "stop_deceleration_mps2", "traffic_light_cycle_s", "traffic_light_green_share", "traffic_light_wait_s", "stop_sign_wait_s"],
   Solver: ["step_min_m", "step_max_m", "interval_budget", "speed_step_mps", "signal_bucket_s", "signal_state_limit", "signal_draws"],
@@ -17,9 +17,20 @@ export function customized(settings: Settings, defaults: Settings, keys: readonl
   return keys.some(key => settings[key] !== undefined && settings[key] !== defaults[key]);
 }
 
+/** What the plan gives up in fuel for a minute, on the planner's scales of 14 m/s and 2.5 L/100 km. */
+function goalMeaning(fuelWeight: number) {
+  if (fuelWeight === 1) return "Only fuel counts. The trip takes as long as the speed targets allow.";
+  if (fuelWeight === 0) return "Only time counts, whatever it burns.";
+  const millilitres = 21 * (1 - fuelWeight) / fuelWeight;
+  return `Worth burning ${number(millilitres, millilitres < 10 ? 1 : 0)} mL more to arrive a minute earlier.`;
+}
+/** The planner's limits for the gentlest and the sportiest driver, in percent. */
+const styleMeaning = (sportiness: number) =>
+  `Brakes with up to ${number(25 + 25 * sportiness, 0)}% of their force, and takes curves with up to ${number(25 + 20 * sportiness, 0)}% of the grip. More than that only when it pays.`;
+
 /** The settings in a few words: the goal, the road and the engine. */
 export const setupSummary = (settings: Settings, route: Route) => [
-  objectiveLabel[settings.objective],
+  goalLabel(settings.fuel_weight),
   route.road_condition_override ?? (route.points.some(point => point.road_condition === "wet" && (point.rain_age_hours ?? 0) < settings.drying_time_hours) ? "wet stretches" : "dry"),
   `${settings.cold_start_m === null ? "warm" : "cold"} engine`,
 ].join(" · ");
@@ -64,10 +75,11 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
     </nav>
     <section className="panel controls simulation-configuration" aria-label={section}>
       {section === "Trip" && <>
-        {field("objective", "Objective", <Field label="Objective" help="What the plan minimizes. Economy: fuel. Performance: travel time. Balanced: a mix of both, set by the fuel weight."><select value={settings.objective} onChange={e => set("objective", e.target.value as Objective)}>
-          {Object.entries(objectiveLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></Field>)}
-        {settings.objective === "balanced" && numeric("fuel_weight", "Fuel weight (%)", 0, 100, { scale: 100, help: "How much of the Balanced score is fuel. The rest is travel time. 100% acts like Economy, 0% like Performance." })}
+        <h3>How should it drive?</h3>
+        {field("fuel_weight", "the goal", <Slider label="Economy or performance" low="Economy" high="Performance" value={1 - settings.fuel_weight} change={value => set("fuel_weight", Math.round((1 - value) * 100) / 100)}
+          meaning={goalMeaning(settings.fuel_weight)} help="What the plan is for. Towards Economy it saves fuel and takes longer. Towards Performance it saves time and burns more. The speed targets count the same everywhere." />)}
+        {field("sportiness", "the driving style", <Slider label="Gentle or sporty" low="Gentle" high="Sporty" value={settings.sportiness} change={value => set("sportiness", value)}
+          meaning={styleMeaning(settings.sportiness)} help="How hard the plan may brake and lean on the tires in curves before it counts against it. It is about comfort, and not a limit." />)}
         <div className="form-grid">
           {numeric("start_speed_mps", "Starting speed (km/h)", 0, 288, { scale: 3.6, help: "Speed at the start of the route. 0 is a standing start in first gear. A higher value starts the trip already rolling." })}
           {field("finish", "Finish", <Field label="Finish" help="How the trip must end at the destination. Rolling: any speed, but at least the minimum speed target there. Finish at starting speed: at least the starting speed, so plans can't save fuel by slowing down before the line. Stopped: at a standstill."><select value={settings.finish} onChange={e => set("finish", e.target.value as Settings["finish"])}>
@@ -86,8 +98,6 @@ export function Advanced({ settings, defaults, tankCapacity, automatic, update }
           {!automatic && numeric("launch_release_time_s", "Minimum launch clutch release time (s)", 0.1, 10, { optional: true, step: 0.1, help: "From a standing start, the clutch slips for at least this long before it fully engages. Blank lets the solver pick the slip time." })}
           {numeric("launch_max_accel_mps2", "Comfortable launch acceleration (m/s²)", 0.1, 20, { optional: true, step: 0.1, help: "Highest acceleration at take-off, while the clutch or the torque converter slips. Blank sets no extra limit." })}
           {!automatic && numeric("clutch_penalty_ml", "Clutch cycle penalty (mL)", 0, 50, { help: "Cost added each time the clutch opens to coast and closes again, counted as if it burned this much fuel. It stands for driver effort and wear. Higher values mean fewer coast-and-pulse cycles. 0 makes cycling free." })}
-          {numeric("brake_threshold", "Braking penalty starts at (%)", 0, 100, { optional: true, scale: 100, help: "Braking harder than this share of the brakes' full force counts against the plan, more the harder it brakes. It keeps the ride comfortable; it is not a limit. Blank uses 25% Economy, 30% Balanced or 50% Performance." })}
-          {numeric("corner_threshold", "Cornering penalty starts at (%)", 0, 100, { optional: true, scale: 100, help: "Cornering faster than this share of the tires' sideways grip counts against the plan, more the closer it gets to the limit. Blank uses 25% Economy, 30% Balanced or 45% Performance." })}
           {numeric("high_rpm_threshold", "High-RPM penalty starts at (% of redline)", 0, 100, { scale: 100, help: "Revving above this share of the redline counts against the plan, more the closer it gets to the redline. 85% of a 9,500 RPM redline starts at about 8,100 RPM." })}
           {!automatic && numeric("lug_ceiling_fraction", "Lugging zone top (% of idle-to-rated span)", 0, 100, { optional: true, scale: 100, help: "Lugging is opening the throttle wide at low RPM. This sets where low RPM ends: idle plus this share of the way from idle to peak-power RPM. The penalty is strongest at idle and fades to zero there. Blank uses 25% for a carburetor and 12.5% for injection; on the Haojue, 25% is about 3,350 RPM." })}
           {!automatic && numeric("lug_load_threshold", "Lugging penalty above throttle (%)", 0, 100, { scale: 100, help: "Lugging counts only above this throttle opening, from 0% closed to 100% full load. Gentle throttle at low RPM stays free." })}

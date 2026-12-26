@@ -63,7 +63,8 @@ def best_ride(vehicle: Vehicle, speed: float, length: float) -> dict[str, Any]:
     for _ in range(4):
         route = Route(schema_version=1, length_m=length, time_goal_s=target)
         settings = Settings(
-            objective="economy",
+            fuel_weight=1,
+            sportiness=0,
             start_speed_mps=speed,
             finish="start_speed",
             payload_kg=PAYLOAD_KG,

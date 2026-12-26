@@ -23,7 +23,7 @@ def flat(length_m: float) -> Route:
 
 def seconds_to(vehicle: Vehicle, speed_mps: float, length_m: float) -> float:
     settings = Settings(
-        objective="performance", finish="rolling", high_rpm_threshold=1.0
+        fuel_weight=0, sportiness=1, finish="rolling", high_rpm_threshold=1.0
     )
     result = solve(flat(length_m), vehicle, settings)
     pulls = [row for row in result["plan"] if row["load"] > 0.999]

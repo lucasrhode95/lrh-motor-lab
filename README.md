@@ -9,7 +9,8 @@ trip and shows the time and fuel they take.
   and automatic, and Volkswagen Fusca 1600. Add your own from a catalogue.
 - **Roads:** real ones with their hills, curves, speed limits, traffic lights and
   weather, up to 1,000 km. Or draw one by hand.
-- **Goals:** Economy, Performance or Balanced, with an optional arrival time.
+- **Goals:** a slider from economy to performance and one from gentle to sporty, with
+  an optional arrival time.
 
 Everything runs on your computer. Only the map needs the internet.
 
@@ -38,7 +39,7 @@ Then open <http://127.0.0.1:8000>.
 1. Choose **New project**.
 2. Press **Route from map**. Click the start and the destination, then **Build route**.
 3. In the top bar, press the vehicle's name to pick a vehicle.
-4. Next to it, press the settings to pick a goal and how full the tank is.
+4. Next to it, press the settings to say how to drive and how full the tank is.
 5. Press **Run simulation**.
 
 The draft saves itself. Each run is kept with its exact inputs, so you can compare

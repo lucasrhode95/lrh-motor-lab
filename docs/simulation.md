@@ -319,15 +319,28 @@ the car. You can edit both tables in **Vehicle → Drivetrain**. Shifts take no 
 
 Every plan gets a score. Lower is better. The score adds:
 
-| Part | Economy | Balanced | Performance |
-| --- | --- | --- | --- |
-| Fuel | Full weight | Half, adjustable | None |
-| Time | None | Half | Full weight |
-| Riding below the minimum, above the maximum or away from the average speed | Yes | Yes | Yes |
-| Arriving after the target time | Yes | Yes | Yes |
-| Hard braking | Above 25% of the limit | Above 30% | Above 50% |
-| Hard cornering | Above 25% of the grip | Above 30% | Above 45% |
-| High revs, lugging and each gear change | Yes | Yes | Yes |
+- **Fuel and time,** in the shares set by the slider from **Economy** to **Performance**.
+- **Riding** below the minimum, above the maximum or away from the average speed.
+- **Arriving** after the target time.
+- **Hard braking and hard cornering,** from a point set by the slider from **Gentle** to
+  **Sporty**.
+- **High revs, lugging and each gear change.**
+
+There is one model behind both sliders. They only change what counts:
+
+| Economy | What a minute is worth |
+| ---: | --- |
+| 100% | Nothing. Only fuel counts |
+| 75% | 7 mL of fuel |
+| 50% | 21 mL |
+| 25% | 63 mL |
+| 0% | Any amount. Only time counts |
+
+| Style | Braking counts above | Cornering counts above |
+| --- | --- | --- |
+| Gentle | 25% of the limit | 25% of the grip |
+| Default | 30% | 29% |
+| Sporty | 50% | 45% |
 
 - **Speed targets are preferences, not walls.** A plan may leave the band for a
   moment when that pays, and pays more the further and the longer it strays.

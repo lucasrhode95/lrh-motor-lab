@@ -150,8 +150,6 @@ def test_road_condition_points_and_override(bike):
     )
     settings = Settings(
         wet_grip_multiplier=0.6,
-        brake_threshold=0.2,
-        corner_threshold=0.35,
     )
     curve = estimate_curve(bike.engine)
     model = ManualModel(route, bike, settings, curve)
@@ -159,7 +157,6 @@ def test_road_condition_points_and_override(bike):
     assert all(model.wet_road[:station]) and not any(model.wet_road[station:])
     assert model.road.grip[0] == pytest.approx(0.6 * model.road.grip[station])
     assert model.road.brake_capacity[0] < model.road.brake_capacity[station]
-    assert (model.score.brake_threshold, model.score.corner_threshold) == (0.2, 0.35)
     corrected = Route.model_validate(
         {
             **route.model_dump(),

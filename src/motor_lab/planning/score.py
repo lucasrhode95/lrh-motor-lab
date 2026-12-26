@@ -9,13 +9,14 @@ from ..settings import Settings
 from ..vehicles import Vehicle
 
 SHIFT_COST_S = 0.25
-BRAKE_THRESHOLDS = {"economy": 0.25, "balanced": 0.30, "performance": 0.50}
+# Share of the brakes and of the grip in curves that a gentle and a sporty driver use.
+BRAKE_THRESHOLDS = 0.25, 0.50
 BRAKE_PENALTY_WEIGHT = 20.0
-CORNER_THRESHOLDS = {"economy": 0.25, "balanced": 0.30, "performance": 0.45}
+CORNER_THRESHOLDS = 0.25, 0.45
 CORNER_PENALTY_WEIGHT = 20.0
 REV_PENALTY_WEIGHT = 20.0
 LUG_PENALTY_WEIGHT = 20.0
-# Hesitation seconds are charged like travel seconds in every objective.
+# Hesitation seconds are charged like travel seconds, whatever the fuel weight.
 TIP_IN_WEIGHT = 1.0
 
 
@@ -51,12 +52,10 @@ def score_for(
     engine, system = vehicle.engine, vehicle.engine.fuel_system
     time_scale = length_m / 14
     fuel_scale = length_m * 0.000025 * vehicle.fuel.density_kg_l
-    fuel_weight, time_weight = {
-        "economy": (1.0, 0.0),
-        "performance": (0.0, 1.0),
-        "balanced": (settings.fuel_weight, 1 - settings.fuel_weight),
-    }[settings.objective]
-    brake, corner = settings.brake_threshold, settings.corner_threshold
+    brake, corner = (
+        gentle + settings.sportiness * (sporty - gentle)
+        for gentle, sporty in (BRAKE_THRESHOLDS, CORNER_THRESHOLDS)
+    )
     fraction = settings.lug_ceiling_fraction
     if fraction is None:
         fraction = system.lug_ceiling_fraction
@@ -66,14 +65,10 @@ def score_for(
     figures = Score(
         time_scale=time_scale,
         fuel_scale=fuel_scale,
-        time_weight=time_weight,
-        fuel_weight=fuel_weight,
-        brake_threshold=BRAKE_THRESHOLDS[settings.objective]
-        if brake is None
-        else brake,
-        corner_threshold=CORNER_THRESHOLDS[settings.objective]
-        if corner is None
-        else corner,
+        time_weight=1 - settings.fuel_weight,
+        fuel_weight=settings.fuel_weight,
+        brake_threshold=brake,
+        corner_threshold=corner,
         shift_cost=SHIFT_COST_S / time_scale,
         clutch_cost=clutch_fuel / fuel_scale,
         rev_start=settings.high_rpm_threshold * engine.redline_rpm,

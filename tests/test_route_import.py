@@ -553,7 +553,7 @@ def test_import_builds_a_route_the_simulator_accepts(tmp_path):
     key = store.save_import(route, raw)
     assert (store.imports_root / key / "providers.json").is_file()
     vehicle = store.vehicle(BUILTIN)
-    result = solve(route, vehicle, Settings(objective="economy"))
+    result = solve(route, vehicle, Settings(fuel_weight=1, sportiness=0))
     assert result["feasible"]
 
 

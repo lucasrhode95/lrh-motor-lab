@@ -59,7 +59,7 @@ export function RouteSettings({ route, change, report }: {
       value={rounded(route.length_m / 1000)} min={1} max={1000} disabled={mapped}
       change={value => { if (value !== null) setLength(rounded(value * 1000)); }} />
     <Numeric label="Arrival target (min)"
-      help="Optional. Arriving later than this adds a penalty in every objective. Leave blank to let the objective decide."
+      help="Optional. Arriving later than this counts against the plan, whatever its goal. Leave blank to let the goal decide."
       value={route.time_goal_s == null ? null : route.time_goal_s / 60} min={0.001} max={1440}
       dismiss change={value => { change({ ...route, time_goal_s: value === null ? null : value * 60 }); }} />
   </div>;

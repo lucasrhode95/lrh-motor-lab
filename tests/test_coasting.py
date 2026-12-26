@@ -24,7 +24,8 @@ def matched(bike):
     def plan(kmh: float, **extra: float) -> dict:
         route = make_route(1500, time_goal_s=1500 / (kmh / 3.6))
         settings = Settings(
-            objective="economy",
+            fuel_weight=1,
+            sportiness=0,
             use_speed_targets=False,
             start_speed_mps=kmh / 3.6,
             finish="start_speed",
@@ -103,7 +104,7 @@ def test_default_speed_grid_matches_a_finer_grid(matched):
 
 def test_optimizer_can_choose_clutch_coasting(bike):
     route = read_route("downhill.json")
-    settings = Settings(objective="economy", use_speed_targets=False)
+    settings = Settings(fuel_weight=1, sportiness=0, use_speed_targets=False)
     result = solve(route, bike, settings)
     assert result["feasible"]
     open_clutch = [step for step in result["plan"] if not step["clutch"]]
@@ -127,7 +128,7 @@ def test_fuel_cut_lets_injection_coast_in_gear_downhill(bike, injected_bike):
         ],
     )
     settings = Settings(
-        objective="economy", start_speed_mps=40 / 3.6, above_weight=5000
+        fuel_weight=1, sportiness=0, start_speed_mps=40 / 3.6, above_weight=5000
     )
     carb = solve(route, bike, settings)
     efi = solve(route, injected_bike, settings)
