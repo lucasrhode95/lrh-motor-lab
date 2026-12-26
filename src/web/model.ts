@@ -245,6 +245,8 @@ export type Trip = {
     clutch_slip_s: number; clutch_slip_j: number; unlocked_time_s: number; clutch_engagements: number;
     event_wait_s: number; engine_off_wait_s: number; start_stop_restarts: number; restart_fuel_l: number;
     launch_rpm: number | null;
+    /** Where the work of the engine went. */
+    energy_j: { drive_j: number; aero_j: number; rolling_j: number; grade_j: number; brake_j: number };
   };
   telemetry: Sample[];
   rpm_trace: Pick<Sample, "distance_m" | "time_s" | "speed_mps" | "rpm" | "clutch">[];
